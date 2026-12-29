@@ -1,0 +1,6 @@
+{
+  "name": "Account Manager",
+  "description": "Plateforme de trading multi-compte et copy trading MetaTrader 5 avec compte maître, bridge MQL5, calcul automatique des lots et supervision en temps réel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

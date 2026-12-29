@@ -1,0 +1,6 @@
+{
+  "summary": "Plan d'architecture pour la séparation en onglets du module Telegram (Configuration, Historique & Testeur IA, Formats appris), l'apprentissage structurel local des signaux sans réanalyser avec Gemini, et l'activation/désactivation de Telegram par compte MT5.",
+  "updatedAt": "2026-12-04T15:49:19.358427803Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

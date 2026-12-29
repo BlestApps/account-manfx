@@ -1,0 +1,36 @@
+# Render Blueprint — Account Manager MAM (Backend Node.js + Express + WebSocket)
+# Frontend déployé séparément sur Vercel (Root Directory: frontend)
+# Base PostgreSQL créée sur Supabase (voir MIGRATION_VERCEL_RENDER_SUPABASE.md)
+
+services:
+  - type: web
+    name: account-manager-backend
+    runtime: node
+    rootDir: backend
+    plan: starter
+    region: frankfurt
+    buildCommand: npm install && npm run prisma:generate
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: am-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MT5_CREDENTIAL_KEY
+        generateValue: true
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false

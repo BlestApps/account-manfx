@@ -1,0 +1,638 @@
+// Account Manager — Portable Prisma Schema (24 tables)
+// Target: Supabase PostgreSQL (via @prisma/adapter-pg on Render.com).
+//
+// Portability note:
+// - Timestamps are stored as UTC ISO strings and flags as Int (0/1) for lossless
+//   parity with existing SQLite snapshots, SHA-256 bridge tokens, and cross-DB exports.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model PlatformSecret {
+  secretName  String @id @map("secret_name")
+  secretValue String @map("secret_value")
+  createdAt   String @default("") @map("created_at")
+
+  @@map("platform_secrets")
+}
+
+model AppMigration {
+  key       String @id
+  appliedAt String @default("") @map("applied_at")
+
+  @@map("app_migrations")
+}
+
+model SyncTombstone {
+  id        Int    @id @default(autoincrement())
+  tableName String @map("table_name")
+  syncUid   String @map("sync_uid")
+  deletedAt String @map("deleted_at")
+
+  @@unique([tableName, syncUid], map: "uniq_sync_tombstones_pair")
+  @@map("sync_tombstones")
+}
+
+model User {
+  id           Int     @id @default(autoincrement())
+  matricule    String? @unique
+  name         String
+  email        String  @unique
+  phone        String  @default("")
+  passwordHash String  @map("password_hash")
+  role         String
+  active       Int     @default(1)
+  syncUid      String  @default("") @map("sync_uid")
+  createdAt    String  @default("") @map("created_at")
+  updatedAt    String  @default("") @map("updated_at")
+
+  sessions              Session[]
+  subscription          Subscription?          @relation("UserSubscription")
+  validatedSubs         Subscription[]         @relation("ValidatedSubscriptions")
+  mt5Accounts           Mt5Account[]
+  ownedSignals          Signal[]               @relation("OwnedSignals")
+  createdSignals        Signal[]               @relation("CreatedSignals")
+  terminalErrors        TerminalError[]
+  executionLogs         ExecutionLog[]
+  equitySnapshots       EquitySnapshot[]
+  telegramSettings      TelegramSettings?
+  telegramChannels      TelegramChannel[]
+  telegramMessages      TelegramMessage[]
+  telegramSignalFormats TelegramSignalFormat[]
+  telegramVisualEx      TelegramVisualExample[]
+  accountJournalNotes   AccountJournalNote[]
+  protectionSettings    UserProtectionSettings?
+
+  @@index([syncUid], map: "idx_users_sync_uid")
+  @@map("users")
+}
+
+model Session {
+  tokenHash String @id @map("token_hash")
+  userId    Int    @map("user_id")
+  expiresAt String @map("expires_at")
+  createdAt String @default("") @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_sessions_user_id")
+  @@map("sessions")
+}
+
+model SubscriptionProfile {
+  id                Int    @id @default(autoincrement())
+  name              String
+  description       String @default("")
+  maxMasterAccounts Int    @default(1) @map("max_master_accounts")
+  maxClientAccounts Int    @default(5) @map("max_client_accounts")
+  durationDays      Int    @default(30) @map("duration_days")
+  price             Float  @default(0)
+  currency          String @default("USD")
+  active            Int    @default(1)
+  sortOrder         Int    @default(0) @map("sort_order")
+  syncUid           String @default("") @map("sync_uid")
+  createdAt         String @default("") @map("created_at")
+  updatedAt         String @default("") @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@index([syncUid], map: "idx_subscription_profiles_sync_uid")
+  @@map("subscription_profiles")
+}
+
+model PlatformSetting {
+  key       String @id
+  value     String @default("")
+  syncUid   String @default("") @map("sync_uid")
+  updatedAt String @default("") @map("updated_at")
+
+  @@index([syncUid], map: "idx_platform_settings_sync_uid")
+  @@map("platform_settings")
+}
+
+model PaymentMethod {
+  id             Int    @id @default(autoincrement())
+  type           String
+  providerName   String @map("provider_name")
+  networkOrChain String @default("") @map("network_or_chain")
+  accountNumber  String @map("account_number")
+  accountHolder  String @default("") @map("account_holder")
+  instructions   String @default("")
+  active         Int    @default(1)
+  sortOrder      Int    @default(0) @map("sort_order")
+  syncUid        String @default("") @map("sync_uid")
+  createdAt      String @default("") @map("created_at")
+  updatedAt      String @default("") @map("updated_at")
+
+  subscriptions Subscription[]
+
+  @@index([syncUid], map: "idx_payment_methods_sync_uid")
+  @@map("payment_methods")
+}
+
+model Subscription {
+  id                 Int     @id @default(autoincrement())
+  userId             Int     @unique @map("user_id")
+  profileId          Int?    @map("profile_id")
+  profileName        String  @default("Personnalisé") @map("profile_name")
+  matricule          String  @unique
+  maxMasterAccounts  Int     @default(1) @map("max_master_accounts")
+  maxClientAccounts  Int     @default(5) @map("max_client_accounts")
+  durationDays       Int     @default(30) @map("duration_days")
+  amount             Float   @default(0)
+  currency           String  @default("USD")
+  paymentMethodId    Int?    @map("payment_method_id")
+  paymentMethodType  String  @default("mobile_money") @map("payment_method_type")
+  paymentMethodLabel String  @default("Mobile Money") @map("payment_method")
+  paymentPhone       String  @default("") @map("payment_phone")
+  paymentReference   String  @default("") @map("payment_reference")
+  paymentProofPath   String  @default("") @map("payment_proof_path")
+  paymentStatus      String  @default("pending") @map("payment_status")
+  validatedBy        Int?    @map("validated_by")
+  validatedByName    String? @map("validated_by_name")
+  validatedAt        String? @map("validated_at")
+  subscriptionStatus String  @default("pending_payment") @map("subscription_status")
+  startsAt           String? @map("starts_at")
+  expiresAt          String? @map("expires_at")
+  notes              String  @default("")
+  syncUid            String  @default("") @map("sync_uid")
+  createdAt          String  @default("") @map("created_at")
+  updatedAt          String  @default("") @map("updated_at")
+
+  user          User                 @relation("UserSubscription", fields: [userId], references: [id], onDelete: Cascade)
+  profile       SubscriptionProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  paymentMethod PaymentMethod?       @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  validator     User?                @relation("ValidatedSubscriptions", fields: [validatedBy], references: [id], onDelete: SetNull)
+
+  @@index([syncUid], map: "idx_subscriptions_sync_uid")
+  @@map("subscriptions")
+}
+
+model Mt5Account {
+  id                            Int     @id @default(autoincrement())
+  ownerUserId                   Int?    @map("owner_user_id")
+  role                          String
+  label                         String
+  login                         String
+  passwordEnc                   String  @map("password_enc")
+  server                        String
+  currency                      String  @default("USD")
+  balance                       Float   @default(0)
+  equity                        Float   @default(0)
+  marginFree                    Float   @default(0) @map("margin_free")
+  leverage                      Int     @default(100)
+  openPositions                 Int     @default(0) @map("open_positions")
+  pendingOrders                 Int     @default(0) @map("pending_orders")
+  mt5Open                       Int     @default(0) @map("mt5_open")
+  balanceSynced                 Int     @default(0) @map("balance_synced")
+  copyEnabled                   Int     @default(1) @map("copy_enabled")
+  directCopySelected            Int     @default(1) @map("direct_copy_selected")
+  telegramEnabled               Int     @default(1) @map("telegram_enabled")
+  lotMode                       String  @default("proportional") @map("lot_mode")
+  lotValue                      Float   @default(1.0) @map("lot_value")
+  maxLot                        Float   @default(10.0) @map("max_lot")
+  riskBasis                     String  @default("equity") @map("risk_basis")
+  investorRiskLevel             Float   @default(1.0) @map("investor_risk_level")
+  lastReconciledPnl             Float   @default(0) @map("last_reconciled_pnl")
+  bridgeTokenHash               String  @map("bridge_token_hash")
+  bridgeTokenPrefix             String  @map("bridge_token_prefix")
+  bridgeTokenEnc                String  @default("") @map("bridge_token_enc")
+  bridgeTokenValidityMode       String  @default("unlimited") @map("bridge_token_validity_mode")
+  bridgeTokenValidityDays       Int?    @map("bridge_token_validity_days")
+  bridgeTokenExpiresAt          String? @map("bridge_token_expires_at")
+  isSimulated                   Int     @default(0) @map("is_simulated")
+  dailyProfitLimitEnabled       Int     @default(0) @map("daily_profit_limit_enabled")
+  dailyProfitLimitMode          String  @default("amount") @map("daily_profit_limit_mode")
+  dailyProfitLimitValue         Float   @default(0) @map("daily_profit_limit_value")
+  dailyProfitLimitAction        String  @default("close_and_block") @map("daily_profit_limit_action")
+  dailyTrackingDate             String  @default("") @map("daily_tracking_date")
+  dailyReferenceBalance         Float   @default(0) @map("daily_reference_balance")
+  dailyLimitLockedDate          String  @default("") @map("daily_limit_locked_date")
+  dailyLockBypassDate           String  @default("") @map("daily_lock_bypass_date")
+  dailyDrawdownMode             String  @default("inherit_global") @map("daily_drawdown_mode")
+  dailyDrawdownEnabled          Int     @default(0) @map("daily_drawdown_enabled")
+  dailyDrawdownPercent          Float   @default(0) @map("daily_drawdown_percent")
+  dailyDrawdownAction           String  @default("close_and_block") @map("daily_drawdown_action")
+  dailyDrawdownLockedDate       String  @default("") @map("daily_drawdown_locked_date")
+  dailyDrawdownBypassDate       String  @default("") @map("daily_drawdown_bypass_date")
+  masterBeEnabled               Int     @default(0) @map("master_be_enabled")
+  masterBeTriggerMode           String  @default("pips") @map("master_be_trigger_mode")
+  masterBeTriggerValue          Float   @default(20) @map("master_be_trigger_value")
+  masterBeOffsetPips            Float   @default(2) @map("master_be_offset_pips")
+  masterTrailingEnabled         Int     @default(0) @map("master_trailing_enabled")
+  masterTrailingMode            String  @default("percent") @map("master_trailing_mode")
+  masterTrailingActivationMode  String  @default("pips") @map("master_trailing_activation_mode")
+  masterTrailingActivationValue Float   @default(30) @map("master_trailing_activation_value")
+  masterTrailingValue           Float   @default(50) @map("master_trailing_value")
+  globalFallbackEnabled         Int     @default(1) @map("global_fallback_enabled")
+  publicIp                      String  @default("") @map("public_ip")
+  publicIpUpdatedAt             String? @map("public_ip_updated_at")
+  localIp                       String  @default("") @map("local_ip")
+  localRelayUrl                 String  @default("") @map("local_relay_url")
+  syncRoute                     String  @default("WAN") @map("sync_route")
+  lastHeartbeatAt               String  @default("") @map("last_heartbeat_at")
+  syncUid                       String  @default("") @map("sync_uid")
+  createdAt                     String  @default("") @map("created_at")
+  updatedAt                     String  @default("") @map("updated_at")
+
+  owner          User?                @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  signals        Signal[]
+  executions     TradeExecution[]
+  bridgeCommands BridgeCommand[]
+  terminalErrors TerminalError[]
+  journalNotes   AccountJournalNote[]
+
+  @@index([ownerUserId], map: "idx_mt5_accounts_owner")
+  @@index([bridgeTokenHash], map: "idx_mt5_accounts_token_hash")
+  @@index([syncUid], map: "idx_mt5_accounts_sync_uid")
+  @@map("mt5_accounts")
+}
+
+model Signal {
+  id                Int     @id @default(autoincrement())
+  ownerUserId       Int?    @map("owner_user_id")
+  masterAccountId   Int     @map("master_account_id")
+  masterTicket      String? @map("master_ticket")
+  telegramMessageId Int?    @map("telegram_message_id")
+  symbol            String
+  orderType         String  @map("order_type")
+  lot               Float
+  entryPrice        Float   @map("entry_price")
+  sl                Float?
+  tp1               Float?
+  tp2               Float?
+  tp3               Float?
+  tpTargetsJson     String  @default("[]") @map("tp_targets_json")
+  tpMode            String  @default("split_lot") @map("tp_mode")
+  comment           String  @default("")
+  status            String  @default("ACTIVE")
+  targetAccountIds  String  @default("[]") @map("target_account_ids")
+  createdBy         Int?    @map("created_by")
+  syncUid           String  @default("") @map("sync_uid")
+  createdAt         String  @default("") @map("created_at")
+  updatedAt         String  @default("") @map("updated_at")
+
+  owner         User?            @relation("OwnedSignals", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  masterAccount Mt5Account       @relation(fields: [masterAccountId], references: [id], onDelete: Cascade)
+  creator       User?            @relation("CreatedSignals", fields: [createdBy], references: [id], onDelete: SetNull)
+  executions    TradeExecution[]
+
+  @@index([ownerUserId], map: "idx_signals_owner")
+  @@index([syncUid], map: "idx_signals_sync_uid")
+  @@map("signals")
+}
+
+model TradeExecution {
+  id                Int     @id @default(autoincrement())
+  signalId          Int     @map("signal_id")
+  accountId         Int     @map("account_id")
+  ticket            String
+  symbol            String
+  orderType         String  @map("order_type")
+  lot               Float
+  entryPrice        Float   @map("entry_price")
+  currentPrice      Float   @map("current_price")
+  sl                Float?
+  tp1               Float?
+  tp2               Float?
+  tp3               Float?
+  tpTargetsJson     String  @default("[]") @map("tp_targets_json")
+  tpIndex           Int     @default(1) @map("tp_index")
+  tpLabel           String  @default("") @map("tp_label")
+  profit            Float   @default(0)
+  commission        Float   @default(0)
+  swap              Float   @default(0)
+  status            String  @default("OPEN")
+  pendingAction     String  @default("") @map("pending_action")
+  executionVerified Int     @default(0) @map("execution_verified")
+  lastError         String  @default("") @map("last_error")
+  comment           String  @default("")
+  peakPrice         Float?  @map("peak_price")
+  peakProfitPips    Float   @default(0) @map("peak_profit_pips")
+  beApplied         Int     @default(0) @map("be_applied")
+  trailingActive    Int     @default(0) @map("trailing_active")
+  openedAt          String  @default("") @map("opened_at")
+  closedAt          String? @map("closed_at")
+  syncUid           String  @default("") @map("sync_uid")
+  updatedAt         String  @default("") @map("updated_at")
+
+  signal       Signal               @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  account      Mt5Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  journalNotes AccountJournalNote[]
+
+  @@index([accountId, status], map: "idx_trade_exec_account_status")
+  @@index([syncUid], map: "idx_trade_executions_sync_uid")
+  @@map("trade_executions")
+}
+
+model BridgeCommand {
+  id        Int    @id @default(autoincrement())
+  accountId Int    @map("account_id")
+  signalId  Int?   @map("signal_id")
+  action    String
+  payload   String
+  status    String @default("QUEUED")
+  syncUid   String @default("") @map("sync_uid")
+  createdAt String @default("") @map("created_at")
+  updatedAt String @default("") @map("updated_at")
+
+  account Mt5Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, status], map: "idx_bridge_cmd_account_status")
+  @@index([syncUid], map: "idx_bridge_commands_sync_uid")
+  @@map("bridge_commands")
+}
+
+model TerminalError {
+  id          Int     @id @default(autoincrement())
+  ownerUserId Int?    @map("owner_user_id")
+  accountId   Int     @map("account_id")
+  signalId    Int?    @map("signal_id")
+  code        String
+  severity    String
+  message     String
+  resolved    Int     @default(0)
+  syncUid     String  @default("") @map("sync_uid")
+  createdAt   String  @default("") @map("created_at")
+  resolvedAt  String? @map("resolved_at")
+  updatedAt   String  @default("") @map("updated_at")
+
+  owner   User?      @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  account Mt5Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([syncUid], map: "idx_terminal_errors_sync_uid")
+  @@map("terminal_errors")
+}
+
+model ExecutionLog {
+  id          Int    @id @default(autoincrement())
+  ownerUserId Int?   @map("owner_user_id")
+  level       String
+  category    String
+  accountId   Int?   @map("account_id")
+  signalId    Int?   @map("signal_id")
+  actor       String @default("Système")
+  message     String
+  details     String @default("")
+  syncUid     String @default("") @map("sync_uid")
+  createdAt   String @default("") @map("created_at")
+  updatedAt   String @default("") @map("updated_at")
+
+  owner User? @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([ownerUserId], map: "idx_execution_logs_owner")
+  @@index([syncUid], map: "idx_execution_logs_sync_uid")
+  @@map("execution_logs")
+}
+
+model EquitySnapshot {
+  id           Int    @id @default(autoincrement())
+  ownerUserId  Int?   @map("owner_user_id")
+  timestamp    String @default("")
+  totalBalance Float  @map("total_balance")
+  totalEquity  Float  @map("total_equity")
+  masterEquity Float  @map("master_equity")
+  realizedPnl  Float  @map("realized_pnl")
+  syncUid      String @default("") @map("sync_uid")
+  updatedAt    String @default("") @map("updated_at")
+
+  owner User? @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([ownerUserId], map: "idx_equity_snapshots_owner")
+  @@index([syncUid], map: "idx_equity_snapshots_sync_uid")
+  @@map("equity_snapshots")
+}
+
+model TelegramSettings {
+  ownerUserId              Int    @id @map("owner_user_id")
+  telegramEnabled          Int    @default(0) @map("telegram_enabled")
+  botTokenEnc              String @default("") @map("bot_token_enc")
+  botTokenPrefix           String @default("") @map("bot_token_prefix")
+  botUsername              String @default("") @map("bot_username")
+  personalApiId            Int?   @map("personal_api_id")
+  personalApiHashEnc       String @default("") @map("personal_api_hash_enc")
+  personalPhone            String @default("") @map("personal_phone")
+  personalSessionEnc       String @default("") @map("personal_session_enc")
+  personalUsername         String @default("") @map("personal_username")
+  personalConnected        Int    @default(0) @map("personal_connected")
+  webhookSecret            String @default("") @map("webhook_secret")
+  botUpdateOffset          Int    @default(0) @map("bot_update_offset")
+  aiProvider               String @default("local_parser") @map("ai_provider")
+  ollamaTextModel          String @default("") @map("ollama_text_model")
+  ollamaVisionModel        String @default("") @map("ollama_vision_model")
+  aiFallbackLocal          Int    @default(1) @map("ai_fallback_local")
+  parsingPriority          String @default("regex_smart_then_byok") @map("parsing_priority")
+  byokProvider             String @default("gemini") @map("byok_provider")
+  byokApiKeyEnc            String @default("") @map("byok_api_key_enc")
+  byokKeyPrefix            String @default("") @map("byok_key_prefix")
+  byokModel                String @default("") @map("byok_model")
+  byokBaseUrl              String @default("") @map("byok_base_url")
+  globalExecutionMode      String @default("manual") @map("global_execution_mode")
+  defaultLot               Float  @default(0.10) @map("default_lot")
+  defaultTpMode            String @default("split_lot") @map("default_tp_mode")
+  autoTpRrRatio            Float  @default(2.0) @map("auto_tp_rr_ratio")
+  maxTpCount               Int    @default(0) @map("max_tp_count")
+  autoClosePendingOnLastTp Int    @default(1) @map("auto_close_pending_on_last_tp")
+  pollingIntervalSec       Int    @default(15) @map("polling_interval_sec")
+  syncUid                  String @default("") @map("sync_uid")
+  updatedAt                String @default("") @map("updated_at")
+
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([syncUid], map: "idx_telegram_settings_sync_uid")
+  @@map("telegram_settings")
+}
+
+model TelegramChannel {
+  id                       Int     @id @default(autoincrement())
+  ownerUserId              Int     @map("owner_user_id")
+  channelIdentifier        String  @map("channel_identifier")
+  normalizedIdentifier     String  @map("normalized_identifier")
+  channelType              String  @map("channel_type")
+  label                    String  @default("")
+  sourceMode               String  @default("auto") @map("source_mode")
+  signalContentMode        String  @default("both") @map("signal_content_mode")
+  enabled                  Int     @default(1)
+  executionMode            String  @default("inherit") @map("execution_mode")
+  tpMode                   String  @default("inherit") @map("tp_mode")
+  maxTpCount               Int?    @map("max_tp_count")
+  autoClosePendingOnLastTp String  @default("inherit") @map("auto_close_pending_on_last_tp")
+  masterLot                Float?  @map("master_lot")
+  targetAccountIds         String  @default("[]") @map("target_account_ids")
+  lastExternalMessageId    Int     @default(0) @map("last_external_message_id")
+  lastSyncedAt             String? @map("last_synced_at")
+  lastError                String  @default("") @map("last_error")
+  syncUid                  String  @default("") @map("sync_uid")
+  createdAt                String  @default("") @map("created_at")
+  updatedAt                String  @default("") @map("updated_at")
+
+  owner          User                    @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  messages       TelegramMessage[]
+  visualExamples TelegramVisualExample[]
+
+  @@unique([ownerUserId, normalizedIdentifier], map: "uniq_tg_channels_owner_ident")
+  @@index([syncUid], map: "idx_telegram_channels_sync_uid")
+  @@map("telegram_channels")
+}
+
+model TelegramMessage {
+  id                Int    @id @default(autoincrement())
+  ownerUserId       Int    @map("owner_user_id")
+  channelId         Int?   @map("channel_id")
+  channelLabel      String @default("") @map("channel_label")
+  channelIdentifier String @default("") @map("channel_identifier")
+  externalMessageId Int    @default(0) @map("external_message_id")
+  contentHash       String @default("") @map("content_hash")
+  rawText           String @map("raw_text")
+  mediaKind         String @default("text") @map("media_kind")
+  imageSha256       String @default("") @map("image_sha256")
+  imageRelPath      String @default("") @map("image_rel_path")
+  messageDate       String @default("") @map("message_date")
+  status            String @default("PARSING")
+  parseSource       String @default("none") @map("parse_source")
+  learnedFormatId   Int?   @map("learned_format_id")
+  parsedJson        String @default("") @map("parsed_json")
+  errorMessage      String @default("") @map("error_message")
+  createdSignalIds  String @default("[]") @map("created_signal_ids")
+  syncUid           String @default("") @map("sync_uid")
+  createdAt         String @default("") @map("created_at")
+  updatedAt         String @default("") @map("updated_at")
+
+  owner          User                    @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  channel        TelegramChannel?        @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  visualExamples TelegramVisualExample[]
+
+  @@index([ownerUserId, id], map: "idx_telegram_messages_owner")
+  @@index([channelId, externalMessageId], map: "idx_telegram_messages_channel_ext")
+  @@index([syncUid], map: "idx_telegram_messages_sync_uid")
+  @@map("telegram_messages")
+}
+
+model TelegramSignalFormat {
+  id                  Int     @id @default(autoincrement())
+  ownerUserId         Int?    @map("owner_user_id")
+  createdByName       String  @default("") @map("created_by_name")
+  signature           String  @unique
+  templatePreview     String  @map("template_preview")
+  extractionRulesJson String  @default("{}") @map("extraction_rules_json")
+  sampleRaw           String  @default("") @map("sample_raw")
+  sampleSymbol        String  @default("") @map("sample_symbol")
+  sampleAction        String  @default("") @map("sample_action")
+  hasZone             Int     @default(0) @map("has_zone")
+  tpCount             Int     @default(0) @map("tp_count")
+  enabled             Int     @default(1)
+  sourceType          String  @default("auto_agent") @map("source_type")
+  decisionNote        String  @default("") @map("decision_note")
+  useCount            Int     @default(1) @map("use_count")
+  lastUsedAt          String? @map("last_used_at")
+  syncUid             String  @default("") @map("sync_uid")
+  createdAt           String  @default("") @map("created_at")
+  updatedAt           String  @default("") @map("updated_at")
+
+  owner User? @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
+
+  @@index([useCount, id], map: "idx_telegram_formats_global")
+  @@index([syncUid], map: "idx_telegram_signal_formats_sync_uid")
+  @@map("telegram_signal_formats")
+}
+
+model TelegramVisualExample {
+  id              Int     @id @default(autoincrement())
+  ownerUserId     Int?    @map("owner_user_id")
+  createdByName   String  @default("") @map("created_by_name")
+  channelId       Int?    @map("channel_id")
+  sourceMessageId Int?    @map("source_message_id")
+  imageKind       String  @default("chart") @map("image_kind")
+  imageSha256     String  @default("") @map("image_sha256")
+  imageRelPath    String  @default("") @map("image_rel_path")
+  captionSample   String  @default("") @map("caption_sample")
+  expectedJson    String  @default("{}") @map("expected_json")
+  visualNotes     String  @default("") @map("visual_notes")
+  enabled         Int     @default(1)
+  useCount        Int     @default(0) @map("use_count")
+  lastUsedAt      String? @map("last_used_at")
+  syncUid         String  @default("") @map("sync_uid")
+  createdAt       String  @default("") @map("created_at")
+  updatedAt       String  @default("") @map("updated_at")
+
+  owner         User?            @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  channel       TelegramChannel? @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  sourceMessage TelegramMessage? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
+
+  @@index([ownerUserId, enabled, channelId], map: "idx_telegram_visual_examples_owner")
+  @@index([syncUid], map: "idx_telegram_visual_examples_sync_uid")
+  @@map("telegram_visual_examples")
+}
+
+model AccountJournalNote {
+  id            Int    @id @default(autoincrement())
+  ownerUserId   Int    @map("owner_user_id")
+  accountId     Int    @map("account_id")
+  title         String @default("")
+  moodTag       String @default("Analyse") @map("mood_tag")
+  note          String
+  linkedTradeId Int?   @map("linked_trade_id")
+  equityAtNote  Float? @map("equity_at_note")
+  syncUid       String @default("") @map("sync_uid")
+  createdAt     String @default("") @map("created_at")
+  updatedAt     String @default("") @map("updated_at")
+
+  owner       User            @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  account     Mt5Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  linkedTrade TradeExecution? @relation(fields: [linkedTradeId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, id], map: "idx_account_journal_notes_acc")
+  @@index([syncUid], map: "idx_account_journal_notes_sync_uid")
+  @@map("account_journal_notes")
+}
+
+model UserProtectionSettings {
+  ownerUserId                   Int    @id @map("owner_user_id")
+  globalBeEnabled               Int    @default(0) @map("global_be_enabled")
+  globalBeTriggerMode           String @default("pips") @map("global_be_trigger_mode")
+  globalBeTriggerValue          Float  @default(20) @map("global_be_trigger_value")
+  globalBeOffsetPips            Float  @default(2) @map("global_be_offset_pips")
+  globalTrailingEnabled         Int    @default(0) @map("global_trailing_enabled")
+  globalTrailingMode            String @default("percent") @map("global_trailing_mode")
+  globalTrailingActivationMode  String @default("pips") @map("global_trailing_activation_mode")
+  globalTrailingActivationValue Float  @default(30) @map("global_trailing_activation_value")
+  globalTrailingValue           Float  @default(50) @map("global_trailing_value")
+  pendingExpiryEnabled          Int    @default(0) @map("pending_expiry_enabled")
+  pendingExpiryValue            Float  @default(24) @map("pending_expiry_value")
+  pendingExpiryUnit             String @default("hours") @map("pending_expiry_unit")
+  globalDailyDrawdownEnabled    Int    @default(0) @map("global_daily_drawdown_enabled")
+  globalDailyDrawdownPercent    Float  @default(0) @map("global_daily_drawdown_percent")
+  globalDailyDrawdownAction     String @default("close_and_block") @map("global_daily_drawdown_action")
+  syncUid                       String @default("") @map("sync_uid")
+  updatedAt                     String @default("") @map("updated_at")
+
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([syncUid], map: "idx_user_protection_settings_sync_uid")
+  @@map("user_protection_settings")
+}
+
+model AgentSkillLog {
+  id          Int    @id @default(autoincrement())
+  version     String @default("1.0.0")
+  title       String
+  category    String @default("architecture")
+  summary     String
+  impactArea  String @default("") @map("impact_area")
+  status      String @default("done")
+  completedAt String @default("") @map("completed_at")
+  createdBy   String @default("Agent IA") @map("created_by")
+  syncUid     String @default("") @map("sync_uid")
+  createdAt   String @default("") @map("created_at")
+  updatedAt   String @default("") @map("updated_at")
+
+  @@index([completedAt, id], map: "idx_agent_skill_logs_date")
+  @@index([syncUid], map: "idx_agent_skill_logs_sync_uid")
+  @@map("agent_skill_logs")
+}

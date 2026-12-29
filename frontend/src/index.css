@@ -1,0 +1,123 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-sans: "DM Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+    --surface-canvas: #F8FAFC;
+    --surface-panel: #FFFFFF;
+    --surface-elevated: #F1F5F9;
+    --border-hairline: #E2E8F0;
+    --accent-primary: #2563EB;
+  }
+
+  .dark {
+    --surface-canvas: #0B0F17;
+    --surface-panel: #111827;
+    --surface-elevated: #161F30;
+    --border-hairline: #1E293B;
+    --accent-primary: #3B82F6;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--surface-canvas);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: transparent;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent-primary) 75%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .surface-panel {
+    background-color: var(--surface-panel);
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.75rem;
+    transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .surface-kpi {
+    background-color: var(--surface-panel);
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.75rem;
+    transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .surface-kpi:hover {
+    border-color: rgba(59, 130, 246, 0.35);
+    transform: translateY(-1px);
+  }
+
+  .interactive-row {
+    transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-press {
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-press:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+/* Custom thin scrollbars for financial terminal density */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

@@ -1,0 +1,6 @@
+{
+  "summary":  "Plan pour corriger le code EA MT5 (unification du générateur complet v3.60+ sur Cloudflare Workers et serveur local), intégrer la détection d'adresse IP publique via ipify.org, stocker public_ip dans Prisma/D1/SQLite et l'afficher sur Comptes MT5 et Bridge MQL5.",
+  "updatedAt":  "2026-12-24T19:39:43.965916202Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}
