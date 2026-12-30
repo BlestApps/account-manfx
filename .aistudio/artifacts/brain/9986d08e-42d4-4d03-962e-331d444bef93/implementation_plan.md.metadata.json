@@ -1,6 +1,6 @@
 {
-  "summary":  "Plan de migration complet vers Vercel (frontend/), Render (backend/) et Supabase (PostgreSQL) avec suppression totale de Cloudflare, organisation compatible aperçu AI Studio, préparation SQL + Prisma + scripts de migration Supabase, et intégration du correctif/diagnostic HTTP 401 de l'EA MT5 v4.31.",
-  "updatedAt":  "2026-12-29T13:00:34.015004375Z",
+  "summary":  "Plan pour rendre l'installation et le build 100% compatibles Windows/local et déploiement Vercel/Render tout en conservant les deux installations séparées frontend/ et backend/.",
+  "updatedAt":  "2026-12-29T16:17:53.974481596Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

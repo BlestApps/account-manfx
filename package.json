@@ -4,11 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "install:all": "npm install && npm --prefix frontend install && npm --prefix backend install",
     "dev": "tsx backend/server.ts",
-    "build": "vite build frontend --config frontend/vite.config.ts && rm -rf dist && cp -r frontend/dist dist",
+    "build": "vite build frontend --config frontend/vite.config.ts && node scripts/build-utils.mjs copy-dist",
     "start": "tsx backend/server.ts",
     "preview": "vite preview frontend --config frontend/vite.config.ts",
-    "clean": "rm -rf dist frontend/dist",
+    "clean": "node scripts/build-utils.mjs clean",
     "lint": "tsc --noEmit",
     "sync:shared": "node backend/scripts/sync-shared.mjs",
     "prisma:generate": "prisma generate --schema=backend/prisma/schema.prisma",
@@ -47,7 +48,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2"
   }

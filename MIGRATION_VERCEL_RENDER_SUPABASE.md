@@ -67,8 +67,18 @@ npm run supabase:check
 
 ---
 
-## Commandes locales depuis la racine
+## Commandes locales (Windows / macOS / Linux)
+
+> Les dossiers `frontend/` et `backend/` ont chacun leur propre `package.json` et leur propre `node_modules` (comme sur Vercel et Render). Si vous obtenez `'vite' n'est pas reconnu`, exécutez `npm install` dans `frontend/` (ou `npm run install:all` à la racine).
+
+**Option rapide (depuis la racine du projet) :**
+- `npm run install:all` : installe les dépendances à la racine, dans `frontend/` et dans `backend/`
 - `npm run dev` : lance le backend + Vite middleware (`frontend/`) sur le port `3000`
-- `npm run build` : compile `frontend/` et synchronise `dist/`
+- `npm run build` : compile `frontend/` et copie `frontend/dist` vers `dist/` (compatible Windows)
+- `npm run clean` : supprime `dist/` et `frontend/dist/` (compatible Windows)
 - `npm run lint` : vérifie TypeScript sur `frontend/` et `backend/`
 - `npm run sync:shared` : resynchronise `frontend/src/shared` et `types.ts` vers `backend/src/`
+
+**Option séparée (identique à Vercel / Render) :**
+- Frontend : `cd frontend` → `npm install` → `npm run build` (ou `npm run dev`)
+- Backend : `cd backend` → `npm install` → `npm run prisma:generate` → `npm start`
