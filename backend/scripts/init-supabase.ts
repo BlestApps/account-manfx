@@ -83,7 +83,7 @@ async function main() {
     );
     if (Number(encRes.rows[0]?.missing_enc || 0) > 0) {
       console.warn(
-        `Info : ${encRes.rows[0].missing_enc} compte(s) MT5 n'ont pas encore de bridge_token_enc (régénérez leur jeton une fois pour l'EA clé en main v4.31).`
+        `Info : ${encRes.rows[0].missing_enc} compte(s) MT5 n'ont pas encore de bridge_token_enc (régénérez leur jeton une fois pour l'EA clé en main v4.33).`
       );
     }
     console.log('Vérification Supabase PostgreSQL OK.');

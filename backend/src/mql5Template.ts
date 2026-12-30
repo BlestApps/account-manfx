@@ -29,7 +29,7 @@ export function generateMql5EaCode(params: {
 //|              Account Manager MAM — Connecteur Temps Réel MT5     |
 //+------------------------------------------------------------------+
 #property copyright "Account Manager MAM"
-#property version   "4.32"
+#property version   "4.33"
 #property strict
 
 #include <Trade\\Trade.mqh>
@@ -69,6 +69,9 @@ string g_lastRejectedToken     = "";
 bool   g_tokenRejectedLogged   = false;
 bool   g_fallbackAttempted     = false;
 string g_effTokenSource        = "compiled";
+ulong  g_netBackoffUntilTick   = 0;
+int    g_netConsecutiveFails   = 0;
+ulong  g_lastNetErrorLogTick   = 0;
 
 string g_hudAccountLabel = "${escapeMqlString(params.accountLabel)}";
 ${isMaster ? `string g_hudSubText      = "Synchronisation...";
@@ -755,7 +758,7 @@ int SendHttpRequestToUrl(const string baseUrl, const string method, const string
    char data[];
    char result[];
    string resHeaders = "";
-   string headers = "";
+   string headers = "User-Agent: AccountManagerMT5Bridge/4.33\\r\\nAccept: application/json\\r\\n";
    if(StringLen(token) > 0)
       headers += "X-Bridge-Token: " + token + "\\r\\n";
 
@@ -773,7 +776,8 @@ int SendHttpRequestToUrl(const string baseUrl, const string method, const string
    }
 
    ResetLastError();
-   int status = WebRequest(method, baseUrl + path, headers, 5000, data, result, resHeaders);
+   // 10s timeout prevents premature 1003/5202 drops during Render cold starts or TLS handshakes
+   int status = WebRequest(method, baseUrl + path, headers, 10000, data, result, resHeaders);
    if(status == -1)
    {
       lastErrOut = GetLastError();
@@ -866,6 +870,36 @@ bool HandleUnauthorizedToken(const string rejectedToken, const string endpointPa
    return false;
 }
 
+void ResetTransientBackoff()
+{
+   g_netConsecutiveFails = 0;
+   g_netBackoffUntilTick = 0;
+}
+
+void ApplyTransientBackoff(const string hudLabel)
+{
+   g_netConsecutiveFails++;
+   int delayMs = 5000;
+   if(g_netConsecutiveFails == 2) delayMs = 10000;
+   else if(g_netConsecutiveFails == 3) delayMs = 20000;
+   else if(g_netConsecutiveFails >= 4) delayMs = 30000;
+   g_netBackoffUntilTick = GetTickCount64() + (ulong)delayMs;
+   g_hudTokenText  = hudLabel;
+   g_hudTokenState = "warn";
+   RenderHudPanel();
+}
+
+bool ShouldLogNetErrorNow()
+{
+   ulong nowTick = GetTickCount64();
+   if(g_lastNetErrorLogTick == 0 || (nowTick - g_lastNetErrorLogTick) >= 15000)
+   {
+      g_lastNetErrorLogTick = nowTick;
+      return true;
+   }
+   return false;
+}
+
 int SendHttpRequest(const string method, const string path, const string jsonBody, string &responseOut)
 {
    if(g_tokenRejected)
@@ -875,6 +909,13 @@ int SendHttpRequest(const string method, const string path, const string jsonBod
       RenderHudPanel();
       responseOut = "";
       return -3;
+   }
+
+   bool isRoutinePoll = (path == "/api/bridge/heartbeat" || StringFind(path, "/api/bridge/commands") == 0);
+   if(isRoutinePoll && g_netBackoffUntilTick > 0 && GetTickCount64() < g_netBackoffUntilTick)
+   {
+      responseOut = "";
+      return -4;
    }
 
    string token = CleanBridgeToken();
@@ -898,8 +939,35 @@ int SendHttpRequest(const string method, const string path, const string jsonBod
    int err = 0;
    int status = SendHttpRequestToUrl(targetUrl, method, path, jsonBody, token, responseOut, err);
 
+   // Never purge a valid token if the server reports temporary Supabase hydration
+   if(status == 503 && StringFind(responseOut, "SERVER_HYDRATING") >= 0)
+   {
+      if(ShouldLogNetErrorNow())
+      {
+         Print("[Account Manager] Serveur Render en cours de synchronisation Supabase (HTTP 503) — jeton conservé, reprise automatique.");
+      }
+      ApplyTransientBackoff("Sync Supabase (503)...");
+      return 503;
+   }
+
+   if(status == 502 || status == 503 || status == 504)
+   {
+      if(ShouldLogNetErrorNow())
+      {
+         Print("[Account Manager] Erreur temporaire serveur HTTP ", status, " sur ", path,
+               " (redémarrage ou réveil Render) — jeton conservé, reprise automatique progressive.");
+      }
+      ApplyTransientBackoff("Serveur occupé (" + IntegerToString(status) + ")");
+      return status;
+   }
+
    if(status == 401 && !IsHtmlOrNonJsonResponse(responseOut))
    {
+      if(StringFind(responseOut, "SERVER_HYDRATING") >= 0)
+      {
+         ApplyTransientBackoff("Sync Supabase...");
+         return 503;
+      }
       if(HandleUnauthorizedToken(token, path, responseOut))
       {
          token = CleanBridgeToken();
@@ -918,21 +986,38 @@ int SendHttpRequest(const string method, const string path, const string jsonBod
 
    if(status == -1)
    {
-      Print("[Account Manager] Erreur WebRequest (", err, ") vers ", targetUrl, path,
-            " — Autorisez cette URL dans Outils -> Options -> Expert Advisors -> WebRequest.");
+      if(ShouldLogNetErrorNow())
+      {
+         string errHint = "Autorisez cette URL dans Outils -> Options -> Expert Advisors -> WebRequest.";
+         if(err == 1003)
+            errHint = "Erreur réseau/TLS MT5 (1003 : coupure socket ou timeout de lecture). Vérifiez la connexion internet/pare-feu ; reprise automatique en cours.";
+         else if(err == 5202)
+            errHint = "Timeout serveur (5202 : Render en réveil / cold start). Reprise automatique en cours.";
+         else if(err == 5203)
+            errHint = "Échec de requête WebRequest (5203). Vérifiez l'URL HTTPS Render et l'autorisation SSL/TLS.";
+         else if(err == 4014)
+            errHint = "URL non autorisée dans MT5 (4014). Ajoutez exactement " + targetUrl + " dans Outils -> Options -> Expert Advisors -> WebRequest.";
+         Print("[Account Manager] Erreur WebRequest (", err, ") vers ", targetUrl, path, " — ", errHint);
+      }
+      ApplyTransientBackoff("Réseau (" + IntegerToString(err) + ")");
       return -1;
    }
 
    if(IsHtmlOrNonJsonResponse(responseOut))
    {
-      Print("[Account Manager] Réponse HTML/non-JSON (HTTP ", status, ") sur ", path,
-            " depuis ", targetUrl, " — vérifiez InpServerUrl (utilisez l'URL backend Render, jamais l'URL frontend Vercel).");
+      if(ShouldLogNetErrorNow())
+      {
+         Print("[Account Manager] Réponse HTML/non-JSON (HTTP ", status, ") sur ", path,
+               " depuis ", targetUrl, " — vérifiez InpServerUrl (utilisez l'URL backend Render, jamais l'URL frontend Vercel).");
+      }
+      ApplyTransientBackoff("URL invalide (" + IntegerToString(status) + ")");
       responseOut = "";
       return -2;
    }
 
    if(status >= 200 && status < 300)
    {
+      ResetTransientBackoff();
       g_tokenRejected       = false;
       g_tokenRejectedLogged = false;
       g_lastRejectedToken   = "";
@@ -1694,7 +1779,7 @@ int OnInit()
    LoadPartialItems();
    RenderHudPanel();
    EventSetMillisecondTimer(g_effHeartbeatMs);
-   Print("[Account Manager] Bridge ${isMaster ? 'MAÎTRE' : 'CLIENT'} v4.32 démarré pour le compte ",
+   Print("[Account Manager] Bridge ${isMaster ? 'MAÎTRE' : 'CLIENT'} v4.33 démarré pour le compte ",
          AccountInfoInteger(ACCOUNT_LOGIN), " (attendu #", AM_DEF_EXPECTED_LOGIN,
          ", source=", g_effTokenSource, ", token=", MaskTokenForLog(g_effBridgeToken),
          ") -> ", g_effServerUrl);
@@ -2252,7 +2337,7 @@ export function getBridgeChecklist(accountLabel: string, serverUrl?: string): st
     ? serverUrl.replace(/\/+$/, '')
     : 'https://votre-backend.onrender.com';
   return [
-    `Ce fichier .mq5 (v4.32) est déjà pré-configuré pour « ${accountLabel} » (URL backend Render, jeton Bridge valide et numéro de login MT5 verrouillé).`,
+    `Ce fichier .mq5 (v4.33) est déjà pré-configuré pour « ${accountLabel} » (URL backend Render, jeton Bridge valide et numéro de login MT5 verrouillé).`,
     `Dans MetaTrader 5 → Outils → Options → Expert Advisors, cochez « Autoriser le trading algorithmique » et « Autoriser WebRequest pour les URL listées ».`,
     `Ajoutez exactement cette URL backend dans WebRequest (jamais l’URL Vercel) : ${urlLabel}.`,
     `Compilez dans MetaEditor (F7) et attachez l’EA sur un graphique du bon compte MT5 : son IP publique et ses infos (solde, équité, serveur broker) s’affichent automatiquement et le compte passe en « MT5 Ouvert ».`,

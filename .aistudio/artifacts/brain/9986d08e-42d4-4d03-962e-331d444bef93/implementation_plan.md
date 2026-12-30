@@ -1,64 +1,116 @@
-# Correction de l'URL backend Render dans l'EA MT5 (**v4.32**) & Guide de connexion distante
+# Persistance Directe Supabase & Correction des Erreurs MT5 (502, 401, 1003)
 
-L'erreur HTTP 405 (`/heartbeat`) et la réponse HTML HTTP 200 (`/commands`) dans MT5 viennent du fait que l'EA généré pointait vers le frontend **Vercel** (`https://account-managerfx.vercel.app`) au lieu du backend **Render** (`https://account-manfx.onrender.com`). Ce plan corrige automatiquement la génération d'URL côté frontend, backend et EA (**v4.32**), met à jour la checklist de connexion distante intégrée à l'application et supprime les derniers libellés Cloudflare résiduels.
+Cette mise à jour connecte directement le backend Render à votre base **Supabase PostgreSQL** comme source de vérité durable — afin qu'aucun redéploiement ou mise à jour ne remette vos données à zéro — tout en éliminant les causes serveur et réseau des erreurs **502**, **401** et **1003** observées dans le journal Expert MetaTrader 5.
 
 ## User Review & Critical Decisions
 
-> [!IMPORTANT] Architecture réelle de connexion distante :
-> - **Navigateur web (utilisateurs)** : `https://account-managerfx.vercel.app`
-> - **Terminaux MT5 distants (Maître et Clients)** : **`https://account-manfx.onrender.com`** uniquement (jamais `vercel.app`, ni localhost, ni relais IP locale).
-> - Tous les EAs (sur VPS ou PC distants) se connectent directement en **HTTPS** vers Render avec leur propre jeton Bridge pré-injecté et leur login MT5 verrouillé.
+> [!IMPORTANT]
+> **Décisions confirmées** :
+> - **Diagnostic ciblé** : Erreurs **502**, **401** et **1003** localisées dans le **Journal Expert MetaTrader 5 (EA Bridge)**.
+> - **Protection des données** : Bascule du backend vers **Supabase PostgreSQL directement** comme stockage principal durable (plus de dépendance au disque local Render qui pouvait se réinitialiser lors des mises à jour).
+> - **Comportement en migration** : **Ignorer les lignes déjà présentes** dans Supabase sans jamais les écraser (`ON CONFLICT DO NOTHING`, schéma `IF NOT EXISTS`, aucune suppression destructive).
+
+> [!NOTE]
+> **Choix recommandé inclus** : Pendant les 1 à 2 secondes de chargement initial depuis Supabase au démarrage de Render, l'API Bridge renverra une réponse temporaire `503` (reprise automatique) au lieu d'un faux `401` « serveur vide ». Votre EA MT5 ne purgera donc plus jamais un jeton valide lors d'un redéploiement.
+
+---
 
 ## 1. Overview & Core Concept
 
-- **Ce que cela corrige** : Tout fichier `.mq5` téléchargé depuis *Comptes MT5* ou *Bridge MQL5* cible désormais automatiquement **`https://account-manfx.onrender.com`**.
-- **Protection anti-cache MT5** : Si un terminal MT5 avait mémorisé `https://account-managerfx.vercel.app` dans `AM_Bridge_Config_<login>.cfg`, l'EA **v4.32** écrase automatiquement cette URL par la nouvelle URL backend compilée dès le démarrage.
-- **Checklist distante intégrée** : La liste d'étapes affichée dans *Bridge MQL5* et dans le guide explique clairement quelle URL ajouter dans *WebRequest* (`https://account-manfx.onrender.com`), comment compiler dans MetaEditor et comment vérifier le statut vert **MT5 Ouvert**.
+- **Objectif principal** : Garantir la survie intégrale de tous vos comptes MT5, jetons Bridge, utilisateurs, abonnements, signaux, exécutions et réglages Telegram à travers toutes les mises à jour Vercel et Render grâce à Supabase PostgreSQL.
+- **Utilisateurs concernés** : Administrateur et traders connectant des terminaux MT5 distants (Maître et Clients) à la plateforme hébergée.
+- **Valeur clé** :
+  - **Zéro réinitialisation** lors des redéploiements Render ou ré-exécutions de scripts SQL.
+  - **Stabilité MT5 renforcée** : fin des faux `401` après redémarrage, élimination des coupures `502` liées aux sockets inactifs Render et gestion résiliente des erreurs `1003` (timeout / coupure réseau TLS / réveil serveur).
+
+---
 
 ## 2. User Experience & Visual Design
 
-- **Interface inchangée visuellement** : Seuls les textes techniques (mentionnant encore Cloudflare ou l'URL par défaut) et la checklist de connexion distante sont actualisés.
-- **Parcours de connexion pour chaque EA MT5 distant (Maître ou Client)** :
-  1. **Autoriser WebRequest dans MT5** : *Outils → Options → Expert Advisors* → cocher *Autoriser WebRequest pour l'URL listée* → ajouter `https://account-manfx.onrender.com` (et cocher *Autoriser le trading algorithmique*).
-  2. **Télécharger l'EA clé en main** : depuis `https://account-managerfx.vercel.app` → **Comptes MT5** → bouton **EA .mq5** (ou **Bridge MQL5** → **Télécharger .mq5**).
-  3. **Compiler dans MetaEditor** : placer le `.mq5` dans `MQL5/Experts/`, appuyer sur `F7` (0 erreur).
-  4. **Attacher sur un graphique** : vérifier que le compte MT5 ouvert correspond au login verrouillé (`AM_DEF_EXPECTED_LOGIN`) — l'EA remonte automatiquement son IP publique, solde, équité et passe **MT5 Ouvert**.
+### Parcours clés & Retours visibles
+- **Au démarrage / mise à jour de Render** :
+  - La plateforme lit immédiatement vos données existantes depuis Supabase sans rien effacer ni injecter de données de démonstration si la base contient déjà des lignes.
+  - L'écran de diagnostic / santé du serveur indique clairement l'état réel de connexion **Supabase PostgreSQL** (connecté, hydraté, nombre de lignes et opérations en attente).
+- **Dans MetaTrader 5 (EA Bridge v4.33 & Journal Expert)** :
+  - **Erreur `401`** : Message clair en français distinguant un jeton réellement invalide d'un serveur en cours d'initialisation, avec préfixe masqué du jeton et source (`compiled`, `input`, `cache`). Les anciennes références de version (`v3.60`, `v4.31`) sont remplacées par **v4.33**.
+  - **Erreur `502` / `503` / `504`** : Identifiée explicitement comme un redémarrage ou réveil du serveur Render — aucun jeton valide n'est supprimé, et l'EA applique une reprise progressive (**5 s → 10 s → 20 s → 30 s**) pour ne pas saturer le journal.
+  - **Erreur `1003` / `5202` / `5203`** : Identifiée explicitement comme un timeout ou une coupure réseau/TLS entre MT5 et Render (avec délai porté à **10 s** et en-tête `User-Agent` standard pour éviter les rejets proxy).
+- **Direction visuelle** : Aucune refonte graphique — nous conservons l'esthétique sombre/sobre existante de la plateforme et enrichissons uniquement les indicateurs d'état Supabase et les messages de diagnostic déjà présents.
+
+---
 
 ## 3. Key Product Decisions & Trade-Offs
 
-- **Décision 1 — Backend Render comme source de vérité de l'URL EA**
-  - *Approche choisie* : Le backend résout son URL publique via `APP_URL` → `RENDER_EXTERNAL_URL` (fourni automatiquement par Render) → `protocol://host` de la requête. Tout paramètre `serverUrl` vide ou pointant vers `*.vercel.app` est automatiquement remplacé par l'URL backend Render.
-  - *Pourquoi* : Empêche définitivement la génération d'un EA pointant vers le frontend statique Vercel, même si `VITE_API_URL` n'était pas défini au build Vercel.
-- **Décision 2 — Frontend aligné sur `VITE_API_URL` et affichage de l'URL validée**
-  - *Approche choisie* : *Comptes MT5* utilise `getApiBaseUrl()` au lieu de `window.location.origin` (et n'envoie jamais `*.vercel.app`). *Bridge MQL5* affiche l'URL réellement validée/injectée par le backend.
-  - *Pourquoi* : Zéro divergence entre l'URL affichée à l'écran et celle compilée dans le fichier `.mq5`.
-- **Décision 3 — Auto-correction de l'URL `.vercel.app` en cache dans l'EA v4.32**
-  - *Approche choisie* : Dans `LoadAndResolveParameters()`, une nouvelle URL compilée (`defUrl != sDefUrl`) ou un cache contenant `.vercel.app` force automatiquement la mise à jour vers `AM_DEF_SERVER_URL`, tout en conservant `Heartbeat`, `Slippage`, `Magic` et tout jeton valide.
-  - *Pourquoi* : L'utilisateur n'a pas à supprimer manuellement `AM_Bridge_Config_<login>.cfg` dans `MQL5/Files/Common`.
+- **Décision 1 — Stratégie de bascule vers Supabase PostgreSQL**
+  - *Approche choisie* : Moteur de persistance **hybride autoritaire** piloté par Supabase PostgreSQL : au démarrage, le serveur charge l'intégralité des 24 tables depuis Supabase (incluant la clé de chiffrement persistante `platform_secrets`) ; chaque écriture/suppression métier (compte, jeton, signal, exécution, réglage, session) est répliquée immédiatement vers Supabase ; un arrêt propre (`SIGTERM`/`SIGINT`) vide toute file d'attente restante avant fermeture.
+  - *Pourquoi* : Le backend compte près de 500 opérations SQL synchrones critiques. Ce moteur garantit immédiatement la persistance 100 % durable dans Supabase sans risque de régression lié à une réécriture massive en aveugle de milliers de lignes.
+  - *Alternatives écartées* : Réécriture intégrale asynchrone de tout le serveur en une seule passe (risque élevé d'appels non attendus et de bugs silencieux sur les ordres MT5).
+
+- **Décision 2 — Migrations strictement additives & sans écrasement**
+  - *Approche choisie* : Schéma SQL Supabase entièrement idempotent (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, contraintes protégées contre les doublons, **zéro** `DROP TABLE` / `TRUNCATE`) et script de migration forcé en `ON CONFLICT DO NOTHING`.
+  - *Pourquoi* : Garantit qu'une ré-exécution accidentelle ou une mise à jour de plateforme ne réinitialise ni n'écrase jamais une ligne déjà présente dans Supabase.
+  - *Alternatives écartées* : Conserver `ON CONFLICT DO UPDATE` (risque d'écraser des jetons ou balances récents avec une vieille copie locale).
+
+- **Décision 3 — Correction ciblée des erreurs 502, 401 et 1003**
+  - *Approche choisie* :
+    1. **Render HTTP Keep-Alive** : Aligner les délais de sockets Node.js (`keepAliveTimeout = 65s`, `headersTimeout = 66s`) au-dessus du proxy Render et ajouter des garde-fous globaux contre les crashs non interceptés (cause fréquente des `502`).
+    2. **Verrou anti-faux-401 au boot** : Exposer le statut d'hydratation Supabase et renvoyer `503` (reprise automatique) au lieu de `401` tant que le chargement initial n'est pas terminé.
+    3. **EA MT5 v4.33** : Ajouter un en-tête `User-Agent`, augmenter le timeout `WebRequest` de `5 s` à `10 s` (réveil Render / TLS lent), gérer la reprise progressive sur `502`/`503`/`504`/`1003` et protéger le cache du jeton sur toute erreur transitoire.
+  - *Pourquoi* : Élimine simultanément les causes côté serveur Render, côté base Supabase et côté terminal MT5.
+
+---
 
 ## 4. Technical Architecture & Data Strategy *(Technical Reference)*
 
-```
-┌─────────────────────────────────┐      GET /api/bridge/ea-code      ┌────────────────────────────────────┐
-│  Frontend Vercel (Navigateur)   │ ────────────────────────────────► │  Backend Render (API & Bridge)     │
-│  account-managerfx.vercel.app   │                                   │  account-manfx.onrender.com        │
-│  - Envoie getApiBaseUrl()       │ ◄──────────────────────────────── │  - Remplace automatiquement        │
-│  - Checklist distante mise à jr │   .mq5 v4.32 + URL Render exacte  │    toute URL *.vercel.app          │
-└─────────────────────────────────┘                                   └─────────────────┬──────────────────┘
-                                                                                        │
-┌─────────────────────────────────┐      HTTPS (X-Bridge-Token)                         │
-│  Chaque MT5 distant (Maître &   │ ────────────────────────────────────────────────────┘
-│  Clients sur PC / VPS)          │      POST /api/bridge/heartbeat (200 JSON)
-│  - WebRequest: onrender.com     │      GET  /api/bridge/commands  (200 JSON)
-│  - EA v4.32 (9 Inputs conservés)│      POST /api/bridge/report    (200 JSON)
-│  - Purge auto cache .vercel.app │
-└─────────────────────────────────┘
+### Diagramme d'architecture et de flux de données
+
+```text
+┌───────────────────────┐         HTTPS / WSS          ┌──────────────────────────────┐
+│   MetaTrader 5 (EA)   │ ───────────────────────────► │   Backend Render (Node.js)   │
+│     Bridge v4.33      │  User-Agent + 10s timeout    │  keepAlive 65s / guards 502  │
+│  Backoff 502 / 1003   │ ◄─────────────────────────── │  Verrou 503 pendant le boot  │
+└───────────────────────┘    JSON (jamais faux 401)    └──────────────┬───────────────┘
+                                                                      │
+┌───────────────────────┐         HTTPS / WSS                         │
+│   Frontend Vercel     │ ────────────────────────────────────────────┤
+│  Statut Santé Réel    │                                             ▼
+└───────────────────────┘                              ┌──────────────────────────────┐
+                                                       │  Cache Exécution + Intercept │
+                                                       │  Écriture & Suppression      │
+                                                       └──────────────┬───────────────┘
+                                                                      │
+                                                       ┌──────────────┴───────────────┐
+                                                       │  Boot : Hydratation (PG → DB)│
+                                                       │  Runtime : Réplication FIFO  │
+                                                       │  Migration : DO NOTHING      │
+                                                       └──────────────┬───────────────┘
+                                                                      ▼
+                                                       ┌──────────────────────────────┐
+                                                       │    Supabase PostgreSQL       │
+                                                       │   Source de vérité unique    │
+                                                       │  24 tables (IF NOT EXISTS)   │
+                                                       └──────────────────────────────┘
 ```
 
-- **Changements prévus** :
-  - *Backend (`GET /api/bridge/ea-code/:accountId`)* : helper `resolveBackendPublicUrl(req, requestedUrl)` avec rejet automatique de `*.vercel.app` et retour de l'URL effective dans le JSON.
-  - *Frontend (`AccountsView`, `BridgeSimulatorView`)* : utilisation de `getApiBaseUrl()` au lieu de `window.location.origin`, affichage de l'URL réellement injectée, et remplacement des derniers textes *Cloudflare* par *Render*.
-  - *EA MQL5 **v4.32*** : auto-correction de l'URL en cache si `defUrl != sDefUrl` ou si `sEffUrl` contient `.vercel.app`, mise à jour de `getBridgeChecklist()` et du message d'erreur HTML/non-JSON (remplace *Cloudflare* par *Render*).
-- **Vérifications prévues après approbation** :
-  - Tests automatisés du helper d'URL backend (URL Vercel, vide, Render, locale) et de l'EA **v4.32** (9 Inputs, auto-correction `.vercel.app`, zéro mention Cloudflare, préfixe masqué 401, accolades équilibrées).
-  - Compilation `compile_applet`, `lint_applet` et vérification TypeScript `frontend/` + `backend/`.
+### Modèle de données et cycles de vie
+- **24 tables protégées** : Secrets système (`platform_secrets`, clé de chiffrement persistante), utilisateurs, sessions, abonnements, profils, paramètres plateforme, moyens de paiement, comptes MT5 (avec `bridge_token_hash` et `bridge_token_enc`), signaux, exécutions, commandes bridge, journaux, erreurs terminaux, snapshots d'équité, configuration et formats Telegram.
+- **Séquence de démarrage sans perte** :
+  1. Ouverture immédiate du port HTTP (`0.0.0.0:PORT`) avec `keepAliveTimeout = 65s` pour satisfaire rapidement la sonde Render (pas de `502` de démarrage).
+  2. Vérification/création additive des tables manquantes dans Supabase (`CREATE TABLE IF NOT EXISTS`, jamais de suppression).
+  3. Chargement intégral des lignes existantes depuis Supabase (en commençant par `platform_secrets` pour conserver le déchiffrement des jetons et identifiants MT5).
+  4. Interdiction formelle de tout *seed* de démo ou d'écrasement si Supabase contient déjà des données.
+  5. Ouverture du verrou de trafic `/api/bridge/*` dès la fin de l'hydratation.
+- **Séquence d'écriture temps réel & arrêt propre** :
+  - Toute création, modification ou suppression déclenchée par l'API ou l'EA MT5 est mise en file et répliquée de façon paramétrée vers Supabase (immédiat pour comptes, jetons, utilisateurs, secrets, suppressions et signaux ; regroupé pour les heartbeats haute fréquence afin de ménager le pool PostgreSQL).
+  - À l'arrêt du conteneur (`SIGTERM`/`SIGINT`), la file est vidée intégralement vers Supabase avant la sortie du processus.
+- **Gestion des erreurs MT5** :
+  - `503` (hydratation en cours) / `502` / `504` → conservation du jeton et reprise progressive côté EA.
+  - `1003` / `5202` / `5203` → diagnostic explicite timeout/TLS/réseau dans le journal Expert + reprise progressive sans blocage.
+  - `401` réel → diagnostic masqué (`token_prefix`, `token_len`, `source`, réponse JSON serveur) avec version **v4.33**.
+
+### Points d'attention & Vérifications prévues
+- Vérifier que **aucune** requête destructive (`DROP TABLE`, `TRUNCATE`) ne subsiste dans le schéma SQL ou le démarrage Supabase.
+- Vérifier que le script de migration vers Supabase ignore strictement les lignes existantes (`ON CONFLICT DO NOTHING`) et met à jour les séquences d'identifiants PostgreSQL (`setval`) sans écraser de données.
+- Vérifier le gabarit EA **v4.33** (9 paramètres `input` conservés, accolades équilibrées, en-tête `User-Agent`, timeout `10000 ms`, reprise `502`/`503`/`1003`, diagnostic `401` à jour, zéro mention Cloudflare).
+- Vérifier la compilation et le typage complet frontend + backend.
+- **Configuration requise côté Render** : S'assurer que `DATABASE_URL` (Transaction Pooler port `6543`) et `DIRECT_URL` (port `5432`) pointent vers votre projet Supabase, et que `MT5_CREDENTIAL_KEY` reste identique entre deux déploiements.

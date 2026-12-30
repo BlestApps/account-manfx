@@ -1,12 +1,12 @@
 -- Account Manager MAM — Supabase PostgreSQL Initial Schema (24 tables)
 -- Generated from backend/prisma/schema.prisma
--- Execute once in Supabase SQL Editor (Project -> SQL Editor -> New query)
+-- Safe to re-run at any time: strictly additive (IF NOT EXISTS), preserves all existing data.
 
 -- CreateSchema
 CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateTable
-CREATE TABLE "platform_secrets" (
+CREATE TABLE IF NOT EXISTS "platform_secrets" (
     "secret_name" TEXT NOT NULL,
     "secret_value" TEXT NOT NULL,
     "created_at" TEXT NOT NULL DEFAULT '',
@@ -15,7 +15,7 @@ CREATE TABLE "platform_secrets" (
 );
 
 -- CreateTable
-CREATE TABLE "app_migrations" (
+CREATE TABLE IF NOT EXISTS "app_migrations" (
     "key" TEXT NOT NULL,
     "applied_at" TEXT NOT NULL DEFAULT '',
 
@@ -23,7 +23,7 @@ CREATE TABLE "app_migrations" (
 );
 
 -- CreateTable
-CREATE TABLE "sync_tombstones" (
+CREATE TABLE IF NOT EXISTS "sync_tombstones" (
     "id" SERIAL NOT NULL,
     "table_name" TEXT NOT NULL,
     "sync_uid" TEXT NOT NULL,
@@ -33,7 +33,7 @@ CREATE TABLE "sync_tombstones" (
 );
 
 -- CreateTable
-CREATE TABLE "users" (
+CREATE TABLE IF NOT EXISTS "users" (
     "id" SERIAL NOT NULL,
     "matricule" TEXT,
     "name" TEXT NOT NULL,
@@ -50,7 +50,7 @@ CREATE TABLE "users" (
 );
 
 -- CreateTable
-CREATE TABLE "sessions" (
+CREATE TABLE IF NOT EXISTS "sessions" (
     "token_hash" TEXT NOT NULL,
     "user_id" INTEGER NOT NULL,
     "expires_at" TEXT NOT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE "sessions" (
 );
 
 -- CreateTable
-CREATE TABLE "subscription_profiles" (
+CREATE TABLE IF NOT EXISTS "subscription_profiles" (
     "id" SERIAL NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT NOT NULL DEFAULT '',
@@ -79,7 +79,7 @@ CREATE TABLE "subscription_profiles" (
 );
 
 -- CreateTable
-CREATE TABLE "platform_settings" (
+CREATE TABLE IF NOT EXISTS "platform_settings" (
     "key" TEXT NOT NULL,
     "value" TEXT NOT NULL DEFAULT '',
     "sync_uid" TEXT NOT NULL DEFAULT '',
@@ -89,7 +89,7 @@ CREATE TABLE "platform_settings" (
 );
 
 -- CreateTable
-CREATE TABLE "payment_methods" (
+CREATE TABLE IF NOT EXISTS "payment_methods" (
     "id" SERIAL NOT NULL,
     "type" TEXT NOT NULL,
     "provider_name" TEXT NOT NULL,
@@ -107,7 +107,7 @@ CREATE TABLE "payment_methods" (
 );
 
 -- CreateTable
-CREATE TABLE "subscriptions" (
+CREATE TABLE IF NOT EXISTS "subscriptions" (
     "id" SERIAL NOT NULL,
     "user_id" INTEGER NOT NULL,
     "profile_id" INTEGER,
@@ -140,7 +140,7 @@ CREATE TABLE "subscriptions" (
 );
 
 -- CreateTable
-CREATE TABLE "mt5_accounts" (
+CREATE TABLE IF NOT EXISTS "mt5_accounts" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER,
     "role" TEXT NOT NULL,
@@ -211,7 +211,7 @@ CREATE TABLE "mt5_accounts" (
 );
 
 -- CreateTable
-CREATE TABLE "signals" (
+CREATE TABLE IF NOT EXISTS "signals" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER,
     "master_account_id" INTEGER NOT NULL,
@@ -239,7 +239,7 @@ CREATE TABLE "signals" (
 );
 
 -- CreateTable
-CREATE TABLE "trade_executions" (
+CREATE TABLE IF NOT EXISTS "trade_executions" (
     "id" SERIAL NOT NULL,
     "signal_id" INTEGER NOT NULL,
     "account_id" INTEGER NOT NULL,
@@ -277,7 +277,7 @@ CREATE TABLE "trade_executions" (
 );
 
 -- CreateTable
-CREATE TABLE "bridge_commands" (
+CREATE TABLE IF NOT EXISTS "bridge_commands" (
     "id" SERIAL NOT NULL,
     "account_id" INTEGER NOT NULL,
     "signal_id" INTEGER,
@@ -292,7 +292,7 @@ CREATE TABLE "bridge_commands" (
 );
 
 -- CreateTable
-CREATE TABLE "terminal_errors" (
+CREATE TABLE IF NOT EXISTS "terminal_errors" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER,
     "account_id" INTEGER NOT NULL,
@@ -310,7 +310,7 @@ CREATE TABLE "terminal_errors" (
 );
 
 -- CreateTable
-CREATE TABLE "execution_logs" (
+CREATE TABLE IF NOT EXISTS "execution_logs" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER,
     "level" TEXT NOT NULL,
@@ -328,7 +328,7 @@ CREATE TABLE "execution_logs" (
 );
 
 -- CreateTable
-CREATE TABLE "equity_snapshots" (
+CREATE TABLE IF NOT EXISTS "equity_snapshots" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER,
     "timestamp" TEXT NOT NULL DEFAULT '',
@@ -343,7 +343,7 @@ CREATE TABLE "equity_snapshots" (
 );
 
 -- CreateTable
-CREATE TABLE "telegram_settings" (
+CREATE TABLE IF NOT EXISTS "telegram_settings" (
     "owner_user_id" INTEGER NOT NULL,
     "telegram_enabled" INTEGER NOT NULL DEFAULT 0,
     "bot_token_enc" TEXT NOT NULL DEFAULT '',
@@ -381,7 +381,7 @@ CREATE TABLE "telegram_settings" (
 );
 
 -- CreateTable
-CREATE TABLE "telegram_channels" (
+CREATE TABLE IF NOT EXISTS "telegram_channels" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER NOT NULL,
     "channel_identifier" TEXT NOT NULL,
@@ -408,7 +408,7 @@ CREATE TABLE "telegram_channels" (
 );
 
 -- CreateTable
-CREATE TABLE "telegram_messages" (
+CREATE TABLE IF NOT EXISTS "telegram_messages" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER NOT NULL,
     "channel_id" INTEGER,
@@ -435,7 +435,7 @@ CREATE TABLE "telegram_messages" (
 );
 
 -- CreateTable
-CREATE TABLE "telegram_signal_formats" (
+CREATE TABLE IF NOT EXISTS "telegram_signal_formats" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER,
     "created_by_name" TEXT NOT NULL DEFAULT '',
@@ -460,7 +460,7 @@ CREATE TABLE "telegram_signal_formats" (
 );
 
 -- CreateTable
-CREATE TABLE "telegram_visual_examples" (
+CREATE TABLE IF NOT EXISTS "telegram_visual_examples" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER,
     "created_by_name" TEXT NOT NULL DEFAULT '',
@@ -483,7 +483,7 @@ CREATE TABLE "telegram_visual_examples" (
 );
 
 -- CreateTable
-CREATE TABLE "account_journal_notes" (
+CREATE TABLE IF NOT EXISTS "account_journal_notes" (
     "id" SERIAL NOT NULL,
     "owner_user_id" INTEGER NOT NULL,
     "account_id" INTEGER NOT NULL,
@@ -500,7 +500,7 @@ CREATE TABLE "account_journal_notes" (
 );
 
 -- CreateTable
-CREATE TABLE "user_protection_settings" (
+CREATE TABLE IF NOT EXISTS "user_protection_settings" (
     "owner_user_id" INTEGER NOT NULL,
     "global_be_enabled" INTEGER NOT NULL DEFAULT 0,
     "global_be_trigger_mode" TEXT NOT NULL DEFAULT 'pips',
@@ -524,7 +524,7 @@ CREATE TABLE "user_protection_settings" (
 );
 
 -- CreateTable
-CREATE TABLE "agent_skill_logs" (
+CREATE TABLE IF NOT EXISTS "agent_skill_logs" (
     "id" SERIAL NOT NULL,
     "version" TEXT NOT NULL DEFAULT '1.0.0',
     "title" TEXT NOT NULL,
@@ -542,211 +542,295 @@ CREATE TABLE "agent_skill_logs" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "uniq_sync_tombstones_pair" ON "sync_tombstones"("table_name", "sync_uid");
+CREATE UNIQUE INDEX IF NOT EXISTS "uniq_sync_tombstones_pair" ON "sync_tombstones"("table_name", "sync_uid");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "users_matricule_key" ON "users"("matricule");
+CREATE UNIQUE INDEX IF NOT EXISTS "users_matricule_key" ON "users"("matricule");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
+CREATE UNIQUE INDEX IF NOT EXISTS "users_email_key" ON "users"("email");
 
 -- CreateIndex
-CREATE INDEX "idx_users_sync_uid" ON "users"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_users_sync_uid" ON "users"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_sessions_user_id" ON "sessions"("user_id");
+CREATE INDEX IF NOT EXISTS "idx_sessions_user_id" ON "sessions"("user_id");
 
 -- CreateIndex
-CREATE INDEX "idx_subscription_profiles_sync_uid" ON "subscription_profiles"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_subscription_profiles_sync_uid" ON "subscription_profiles"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_platform_settings_sync_uid" ON "platform_settings"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_platform_settings_sync_uid" ON "platform_settings"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_payment_methods_sync_uid" ON "payment_methods"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_payment_methods_sync_uid" ON "payment_methods"("sync_uid");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "subscriptions_user_id_key" ON "subscriptions"("user_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "subscriptions_user_id_key" ON "subscriptions"("user_id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "subscriptions_matricule_key" ON "subscriptions"("matricule");
+CREATE UNIQUE INDEX IF NOT EXISTS "subscriptions_matricule_key" ON "subscriptions"("matricule");
 
 -- CreateIndex
-CREATE INDEX "idx_subscriptions_sync_uid" ON "subscriptions"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_subscriptions_sync_uid" ON "subscriptions"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_mt5_accounts_owner" ON "mt5_accounts"("owner_user_id");
+CREATE INDEX IF NOT EXISTS "idx_mt5_accounts_owner" ON "mt5_accounts"("owner_user_id");
 
 -- CreateIndex
-CREATE INDEX "idx_mt5_accounts_token_hash" ON "mt5_accounts"("bridge_token_hash");
+CREATE INDEX IF NOT EXISTS "idx_mt5_accounts_token_hash" ON "mt5_accounts"("bridge_token_hash");
 
 -- CreateIndex
-CREATE INDEX "idx_mt5_accounts_sync_uid" ON "mt5_accounts"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_mt5_accounts_sync_uid" ON "mt5_accounts"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_signals_owner" ON "signals"("owner_user_id");
+CREATE INDEX IF NOT EXISTS "idx_signals_owner" ON "signals"("owner_user_id");
 
 -- CreateIndex
-CREATE INDEX "idx_signals_sync_uid" ON "signals"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_signals_sync_uid" ON "signals"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_trade_exec_account_status" ON "trade_executions"("account_id", "status");
+CREATE INDEX IF NOT EXISTS "idx_trade_exec_account_status" ON "trade_executions"("account_id", "status");
 
 -- CreateIndex
-CREATE INDEX "idx_trade_executions_sync_uid" ON "trade_executions"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_trade_executions_sync_uid" ON "trade_executions"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_bridge_cmd_account_status" ON "bridge_commands"("account_id", "status");
+CREATE INDEX IF NOT EXISTS "idx_bridge_cmd_account_status" ON "bridge_commands"("account_id", "status");
 
 -- CreateIndex
-CREATE INDEX "idx_bridge_commands_sync_uid" ON "bridge_commands"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_bridge_commands_sync_uid" ON "bridge_commands"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_terminal_errors_sync_uid" ON "terminal_errors"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_terminal_errors_sync_uid" ON "terminal_errors"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_execution_logs_owner" ON "execution_logs"("owner_user_id");
+CREATE INDEX IF NOT EXISTS "idx_execution_logs_owner" ON "execution_logs"("owner_user_id");
 
 -- CreateIndex
-CREATE INDEX "idx_execution_logs_sync_uid" ON "execution_logs"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_execution_logs_sync_uid" ON "execution_logs"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_equity_snapshots_owner" ON "equity_snapshots"("owner_user_id");
+CREATE INDEX IF NOT EXISTS "idx_equity_snapshots_owner" ON "equity_snapshots"("owner_user_id");
 
 -- CreateIndex
-CREATE INDEX "idx_equity_snapshots_sync_uid" ON "equity_snapshots"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_equity_snapshots_sync_uid" ON "equity_snapshots"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_settings_sync_uid" ON "telegram_settings"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_telegram_settings_sync_uid" ON "telegram_settings"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_channels_sync_uid" ON "telegram_channels"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_telegram_channels_sync_uid" ON "telegram_channels"("sync_uid");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "uniq_tg_channels_owner_ident" ON "telegram_channels"("owner_user_id", "normalized_identifier");
+CREATE UNIQUE INDEX IF NOT EXISTS "uniq_tg_channels_owner_ident" ON "telegram_channels"("owner_user_id", "normalized_identifier");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_messages_owner" ON "telegram_messages"("owner_user_id", "id");
+CREATE INDEX IF NOT EXISTS "idx_telegram_messages_owner" ON "telegram_messages"("owner_user_id", "id");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_messages_channel_ext" ON "telegram_messages"("channel_id", "external_message_id");
+CREATE INDEX IF NOT EXISTS "idx_telegram_messages_channel_ext" ON "telegram_messages"("channel_id", "external_message_id");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_messages_sync_uid" ON "telegram_messages"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_telegram_messages_sync_uid" ON "telegram_messages"("sync_uid");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "telegram_signal_formats_signature_key" ON "telegram_signal_formats"("signature");
+CREATE UNIQUE INDEX IF NOT EXISTS "telegram_signal_formats_signature_key" ON "telegram_signal_formats"("signature");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_formats_global" ON "telegram_signal_formats"("use_count", "id");
+CREATE INDEX IF NOT EXISTS "idx_telegram_formats_global" ON "telegram_signal_formats"("use_count", "id");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_signal_formats_sync_uid" ON "telegram_signal_formats"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_telegram_signal_formats_sync_uid" ON "telegram_signal_formats"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_visual_examples_owner" ON "telegram_visual_examples"("owner_user_id", "enabled", "channel_id");
+CREATE INDEX IF NOT EXISTS "idx_telegram_visual_examples_owner" ON "telegram_visual_examples"("owner_user_id", "enabled", "channel_id");
 
 -- CreateIndex
-CREATE INDEX "idx_telegram_visual_examples_sync_uid" ON "telegram_visual_examples"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_telegram_visual_examples_sync_uid" ON "telegram_visual_examples"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_account_journal_notes_acc" ON "account_journal_notes"("account_id", "id");
+CREATE INDEX IF NOT EXISTS "idx_account_journal_notes_acc" ON "account_journal_notes"("account_id", "id");
 
 -- CreateIndex
-CREATE INDEX "idx_account_journal_notes_sync_uid" ON "account_journal_notes"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_account_journal_notes_sync_uid" ON "account_journal_notes"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_user_protection_settings_sync_uid" ON "user_protection_settings"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_user_protection_settings_sync_uid" ON "user_protection_settings"("sync_uid");
 
 -- CreateIndex
-CREATE INDEX "idx_agent_skill_logs_date" ON "agent_skill_logs"("completed_at", "id");
+CREATE INDEX IF NOT EXISTS "idx_agent_skill_logs_date" ON "agent_skill_logs"("completed_at", "id");
 
 -- CreateIndex
-CREATE INDEX "idx_agent_skill_logs_sync_uid" ON "agent_skill_logs"("sync_uid");
+CREATE INDEX IF NOT EXISTS "idx_agent_skill_logs_sync_uid" ON "agent_skill_logs"("sync_uid");
 
 -- AddForeignKey
-ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_profile_id_fkey" FOREIGN KEY ("profile_id") REFERENCES "subscription_profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_profile_id_fkey" FOREIGN KEY ("profile_id") REFERENCES "subscription_profiles"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_payment_method_id_fkey" FOREIGN KEY ("payment_method_id") REFERENCES "payment_methods"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_payment_method_id_fkey" FOREIGN KEY ("payment_method_id") REFERENCES "payment_methods"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_validated_by_fkey" FOREIGN KEY ("validated_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "subscriptions" ADD CONSTRAINT "subscriptions_validated_by_fkey" FOREIGN KEY ("validated_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "mt5_accounts" ADD CONSTRAINT "mt5_accounts_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "mt5_accounts" ADD CONSTRAINT "mt5_accounts_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "signals" ADD CONSTRAINT "signals_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "signals" ADD CONSTRAINT "signals_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "signals" ADD CONSTRAINT "signals_master_account_id_fkey" FOREIGN KEY ("master_account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "signals" ADD CONSTRAINT "signals_master_account_id_fkey" FOREIGN KEY ("master_account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "signals" ADD CONSTRAINT "signals_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "signals" ADD CONSTRAINT "signals_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "trade_executions" ADD CONSTRAINT "trade_executions_signal_id_fkey" FOREIGN KEY ("signal_id") REFERENCES "signals"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "trade_executions" ADD CONSTRAINT "trade_executions_signal_id_fkey" FOREIGN KEY ("signal_id") REFERENCES "signals"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "trade_executions" ADD CONSTRAINT "trade_executions_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "trade_executions" ADD CONSTRAINT "trade_executions_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "bridge_commands" ADD CONSTRAINT "bridge_commands_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "bridge_commands" ADD CONSTRAINT "bridge_commands_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "terminal_errors" ADD CONSTRAINT "terminal_errors_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "terminal_errors" ADD CONSTRAINT "terminal_errors_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "terminal_errors" ADD CONSTRAINT "terminal_errors_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "terminal_errors" ADD CONSTRAINT "terminal_errors_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "execution_logs" ADD CONSTRAINT "execution_logs_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "execution_logs" ADD CONSTRAINT "execution_logs_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "equity_snapshots" ADD CONSTRAINT "equity_snapshots_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "equity_snapshots" ADD CONSTRAINT "equity_snapshots_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_settings" ADD CONSTRAINT "telegram_settings_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_settings" ADD CONSTRAINT "telegram_settings_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_channels" ADD CONSTRAINT "telegram_channels_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_channels" ADD CONSTRAINT "telegram_channels_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_messages" ADD CONSTRAINT "telegram_messages_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_messages" ADD CONSTRAINT "telegram_messages_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_messages" ADD CONSTRAINT "telegram_messages_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "telegram_channels"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_messages" ADD CONSTRAINT "telegram_messages_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "telegram_channels"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_signal_formats" ADD CONSTRAINT "telegram_signal_formats_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_signal_formats" ADD CONSTRAINT "telegram_signal_formats_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_visual_examples" ADD CONSTRAINT "telegram_visual_examples_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_visual_examples" ADD CONSTRAINT "telegram_visual_examples_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_visual_examples" ADD CONSTRAINT "telegram_visual_examples_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "telegram_channels"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_visual_examples" ADD CONSTRAINT "telegram_visual_examples_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "telegram_channels"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "telegram_visual_examples" ADD CONSTRAINT "telegram_visual_examples_source_message_id_fkey" FOREIGN KEY ("source_message_id") REFERENCES "telegram_messages"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "telegram_visual_examples" ADD CONSTRAINT "telegram_visual_examples_source_message_id_fkey" FOREIGN KEY ("source_message_id") REFERENCES "telegram_messages"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "account_journal_notes" ADD CONSTRAINT "account_journal_notes_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "account_journal_notes" ADD CONSTRAINT "account_journal_notes_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "account_journal_notes" ADD CONSTRAINT "account_journal_notes_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "account_journal_notes" ADD CONSTRAINT "account_journal_notes_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "mt5_accounts"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "account_journal_notes" ADD CONSTRAINT "account_journal_notes_linked_trade_id_fkey" FOREIGN KEY ("linked_trade_id") REFERENCES "trade_executions"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "account_journal_notes" ADD CONSTRAINT "account_journal_notes_linked_trade_id_fkey" FOREIGN KEY ("linked_trade_id") REFERENCES "trade_executions"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AddForeignKey
-ALTER TABLE "user_protection_settings" ADD CONSTRAINT "user_protection_settings_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$ BEGIN
+    ALTER TABLE "user_protection_settings" ADD CONSTRAINT "user_protection_settings_owner_user_id_fkey" FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- Security: Enable RLS on all 24 tables to block direct public PostgREST anon access.
 -- The Render.com Express backend connects server-side via DATABASE_URL / DIRECT_URL.

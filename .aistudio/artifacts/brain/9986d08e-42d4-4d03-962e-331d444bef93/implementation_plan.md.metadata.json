@@ -1,6 +1,6 @@
 {
-  "summary":  "Plan v4.32 révisé incluant la correction d'URL Render (jamais Vercel), l'auto-purge du cache .vercel.app dans l'EA, le nettoyage Cloudflare, et une checklist de connexion MT5 distante explicite (WebRequest + Render HTTPS + vérification login).",
-  "updatedAt":  "2026-12-30T12:51:45.304927421Z",
+  "summary":  "Plan de migration directe du backend vers Supabase PostgreSQL sans remise à zéro des données existantes (INSERT ON CONFLICT DO NOTHING en migration, hydratation prioritaire au démarrage, écritures temps réel) et correction complète des erreurs MT5 Bridge 502, 401 et 1003 (EA v4.33 + Render keep-alive).",
+  "updatedAt":  "2026-12-30T18:47:37.326486557Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

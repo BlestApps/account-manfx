@@ -74,6 +74,13 @@ import {
   verifyPassword,
 } from './src/crypto.ts';
 import {
+  flushSupabaseSyncNow,
+  getSupabaseSyncStatus,
+  initializeSupabasePersistence,
+  installSupabaseWriteInterceptor,
+  isBridgeStorageReady,
+} from './src/supabaseSync.ts';
+import {
   autoRestoreSnapshotsIfEmpty,
   exportPortableConfigBundle,
   getLocalConfigStatus,
@@ -612,19 +619,39 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 app.get('/api/health', async (_req: Request, res: Response) => {
   let sqliteOk = false;
   let userCount = 0;
+  let accountCount = 0;
   try {
     userCount = (db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number }).c;
+    accountCount = (db.prepare('SELECT COUNT(*) as c FROM mt5_accounts').get() as { c: number }).c;
     sqliteOk = true;
   } catch {
     sqliteOk = false;
   }
-  const supabaseConfigured = Boolean((process.env.DATABASE_URL || '').trim());
-  res.status(sqliteOk ? 200 : 503).json({
-    ok: sqliteOk,
+  const supa = getSupabaseSyncStatus();
+  const isOk = sqliteOk;
+  res.status(isOk ? 200 : 503).json({
+    ok: isOk,
     runtime: 'node-express-render',
-    db: sqliteOk ? 'sqlite-ready' : 'sqlite-error',
-    supabaseConfigured,
+    db: supa.configured
+      ? supa.reachable
+        ? 'supabase-postgresql'
+        : supa.hydrating
+          ? 'supabase-hydrating'
+          : 'supabase-degraded'
+      : sqliteOk
+        ? 'sqlite-ready'
+        : 'sqlite-error',
+    supabaseConfigured: supa.configured,
+    supabaseReachable: supa.reachable,
+    hydrated: supa.hydrated,
+    hydrating: supa.hydrating,
+    bridgeReady: isBridgeStorageReady(),
+    pendingSyncTables: supa.pendingTables,
+    lastHydratedAt: supa.lastHydratedAt,
+    lastSyncAt: supa.lastSyncAt,
+    ...(supa.lastError ? { supabaseError: supa.lastError } : {}),
     users: userCount,
+    mt5Accounts: accountCount,
     timestamp: new Date().toISOString(),
   });
 });
@@ -1294,6 +1321,16 @@ function handleExpiredBridgeToken(acc: Record<string, unknown>, routePath: strin
 function requireBridgeAuth(req: BridgeRequest, res: Response, next: NextFunction) {
   const token = req.header('X-Bridge-Token')?.trim();
   const routePath = req.originalUrl.split('?')[0];
+  // Never emit a fake 401 SERVER_EMPTY_AFTER_RESTART while Supabase hydration is still in flight
+  if (!isBridgeStorageReady()) {
+    res.setHeader('Retry-After', '3');
+    res.status(503).json({
+      error: 'Serveur en cours de synchronisation Supabase. Reprise automatique dans quelques secondes.',
+      code: 'SERVER_HYDRATING',
+      retryable: true,
+    });
+    return;
+  }
   if (!token) {
     recordBridgeDiagnostic({
       owner_user_id: null,
@@ -1318,15 +1355,18 @@ function requireBridgeAuth(req: BridgeRequest, res: Response, next: NextFunction
     const totalAccounts = (
       db.prepare('SELECT COUNT(*) as c FROM mt5_accounts').get() as { c: number }
     ).c;
+    const supa = getSupabaseSyncStatus();
     const detailMsg = looksMasked
-      ? 'Jeton Bridge masqué/incomplet — vérifiez InpBridgeToken ou téléchargez l’EA v3.60'
+      ? 'Jeton Bridge masqué/incomplet — vérifiez InpBridgeToken ou téléchargez l’EA v4.33'
       : totalAccounts === 0
-        ? 'Base réinitialisée après redémarrage : aucun compte MT5 enregistré. Restaurez la sauvegarde serveur ou reconfigurez les comptes.'
+        ? supa.configured
+          ? 'Aucun compte MT5 trouvé dans Supabase PostgreSQL. Vérifiez DATABASE_URL/DIRECT_URL ou synchronisez le compte.'
+          : 'Base réinitialisée après redémarrage : aucun compte MT5 enregistré. Configurez Supabase PostgreSQL ou restaurez la sauvegarde.'
         : 'Jeton Bridge invalide — régénérez ou vérifiez InpBridgeToken';
     const userErrorMsg = looksMasked
-      ? 'Jeton Bridge MT5 masqué ou incomplet. Vérifiez InpBridgeToken ou téléchargez l’EA v3.60.'
+      ? 'Jeton Bridge MT5 masqué ou incomplet. Vérifiez InpBridgeToken ou téléchargez l’EA v4.33.'
       : totalAccounts === 0
-        ? 'Serveur réinitialisé : aucun compte MT5 actif. Restaurez une sauvegarde ou re-synchronisez le compte.'
+        ? 'Aucun compte MT5 actif sur le serveur. Vérifiez la connexion Supabase ou re-synchronisez le compte.'
         : 'Jeton Bridge MT5 invalide.';
     const maskedPrefix = looksMasked
       ? 'masqué/incomplet'
@@ -1347,7 +1387,7 @@ function requireBridgeAuth(req: BridgeRequest, res: Response, next: NextFunction
       error: userErrorMsg,
       token_prefix: maskedPrefix,
       token_len: token.length,
-      hint: 'Vérifiez que ce jeton a été généré sur cette même URL serveur et que l’EA v4.31 est à jour.',
+      hint: 'Vérifiez que ce jeton a été généré sur cette même URL serveur et que l’EA v4.33 est à jour.',
       ...(totalAccounts === 0 && !looksMasked ? { code: 'SERVER_EMPTY_AFTER_RESTART' } : {}),
     });
     return;
@@ -13458,12 +13498,30 @@ async function startServer() {
     }
   }
 
-  autoRestoreSnapshotsIfEmpty();
-  initLocalConfigSnapshots();
-  startMysqlSyncScheduler();
+  // Align timeouts above Render reverse-proxy idle timeout to eliminate intermittent 502 Bad Gateway
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
-  const handleGracefulShutdown = (signal: string) => {
+  process.on('uncaughtException', (err) => {
+    console.error('[Process Guard] uncaughtException:', err);
+  });
+  process.on('unhandledRejection', (reason) => {
+    console.error('[Process Guard] unhandledRejection:', reason);
+  });
+
+  installSupabaseWriteInterceptor(db);
+
+  let shuttingDown = false;
+  const handleGracefulShutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     stopMysqlSyncScheduler();
+    try {
+      await flushSupabaseSyncNow();
+      console.log(`[Persistence] Synchronisation Supabase vidée avant arrêt (${signal}).`);
+    } catch (err) {
+      console.error(`[Persistence] Échec flush Supabase (${signal}):`, err);
+    }
     try {
       checkpointDatabase('TRUNCATE');
       console.log(`[Persistence] Checkpoint SQLite WAL effectué avant arrêt (${signal}).`);
@@ -13472,9 +13530,14 @@ async function startServer() {
     }
     process.exit(0);
   };
-  process.once('SIGTERM', () => handleGracefulShutdown('SIGTERM'));
-  process.once('SIGINT', () => handleGracefulShutdown('SIGINT'));
+  process.once('SIGTERM', () => {
+    void handleGracefulShutdown('SIGTERM');
+  });
+  process.once('SIGINT', () => {
+    void handleGracefulShutdown('SIGINT');
+  });
 
+  // Start listening immediately so Render health check succeeds quickly (prevents cold-start 502)
   server.listen(PORT, '0.0.0.0', () => {
     const lanInfo = getLocalLanInfo(PORT);
     console.log(`Account Manager MAM server listening on http://127.0.0.1:${PORT}`);
@@ -13482,6 +13545,15 @@ async function startServer() {
       console.log(`Réseau local (LAN) accessible sur : ${lanInfo.lanUrls.join(' | ')}`);
     }
   });
+
+  // Hydrate Supabase PostgreSQL immediately after binding port; never overwrite existing Supabase rows
+  await initializeSupabasePersistence(db);
+  const supaState = getSupabaseSyncStatus();
+  if (!supaState.configured || (!supaState.reachable && (supaState.tableCounts.users ?? 0) === 0)) {
+    autoRestoreSnapshotsIfEmpty();
+  }
+  initLocalConfigSnapshots();
+  startMysqlSyncScheduler();
 }
 
 startServer();

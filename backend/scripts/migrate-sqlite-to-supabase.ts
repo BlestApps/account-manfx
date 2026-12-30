@@ -99,41 +99,26 @@ async function main() {
         continue;
       }
 
-      const pkRes = await pgClient.query<{ attname: string }>(
-        `SELECT a.attname
-         FROM pg_index i
-         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
-         WHERE i.indrelid = $1::regclass AND i.indisprimary`,
-        [`public."${table}"`]
-      );
-      const pkCols = pkRes.rows.map((r) => r.attname);
-
       const commonCols = Object.keys(rows[0]).filter((c) => pgColSet.has(c));
       if (commonCols.length === 0) continue;
 
       const quotedCols = commonCols.map((c) => `"${c}"`).join(', ');
       const placeholders = commonCols.map((_, idx) => `$${idx + 1}`).join(', ');
-      const conflictClause =
-        pkCols.length > 0
-          ? `ON CONFLICT (${pkCols.map((c) => `"${c}"`).join(', ')}) DO UPDATE SET ${commonCols
-              .filter((c) => !pkCols.includes(c))
-              .map((c) => `"${c}" = EXCLUDED."${c}"`)
-              .join(', ')}`
-          : 'ON CONFLICT DO NOTHING';
-      const hasUpdatable = commonCols.some((c) => !pkCols.includes(c));
+      // Strict non-destructive migration rule: NEVER overwrite existing rows in Supabase.
       const finalSql =
-        `INSERT INTO "${table}" (${quotedCols}) VALUES (${placeholders}) ` +
-        (hasUpdatable ? conflictClause : 'ON CONFLICT DO NOTHING');
+        `INSERT INTO "${table}" (${quotedCols}) VALUES (${placeholders}) ON CONFLICT DO NOTHING`;
 
-      let migrated = 0;
+      let inserted = 0;
+      let skipped = 0;
       for (const row of rows) {
         const values = commonCols.map((c) => {
           const val = row[c];
           if (val === undefined) return null;
           return val;
         });
-        await pgClient.query(finalSql, values);
-        migrated++;
+        const res = await pgClient.query(finalSql, values);
+        if ((res.rowCount ?? 0) > 0) inserted++;
+        else skipped++;
       }
 
       if (pgColSet.has('id')) {
@@ -143,7 +128,7 @@ async function main() {
         );
       }
 
-      console.log(`- ${table}: ${migrated} ligne(s) importée(s)`);
+      console.log(`- ${table}: ${inserted} insérée(s), ${skipped} ignorée(s) (déjà présente(s))`);
     }
     await pgClient.query('COMMIT');
     console.log('Migration SQLite -> Supabase PostgreSQL terminée avec succès.');

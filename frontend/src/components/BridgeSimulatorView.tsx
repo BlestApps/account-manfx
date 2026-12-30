@@ -205,7 +205,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
       });
       setEaCode('');
       onTokenRevealed(activeId, res.bridgeToken);
-      onNotify('Nouveau jeton généré et injecté automatiquement dans le code MQL5 v4.32.', 'success');
+      onNotify('Nouveau jeton généré et injecté automatiquement dans le code MQL5 v4.33.', 'success');
       onRefresh();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Erreur régénération jeton.', 'error');
@@ -717,7 +717,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-              AccountManager_MT5_Bridge.mq5 (v4.32 · clé en main · login verrouillé)
+              AccountManager_MT5_Bridge.mq5 (v4.33 · clé en main · login verrouillé)
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -742,7 +742,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
           </div>
 
           <pre className="p-4 rounded-lg bg-[#0B0F17] text-slate-200 border border-slate-800 text-[11px] font-mono overflow-x-auto max-h-[380px] leading-relaxed">
-            {loadingCode || rotatingToken ? 'Génération du code MQL5 v4.32...' : eaCode || 'Sélectionnez un compte MT5.'}
+            {loadingCode || rotatingToken ? 'Génération du code MQL5 v4.33...' : eaCode || 'Sélectionnez un compte MT5.'}
           </pre>
         </div>
 
@@ -894,7 +894,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
                 </h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                En mode hébergé, la simulation locale de heartbeat est désactivée pour éviter tout faux statut « MT5 Ouvert ». Envoyez directement le fichier <code className="font-mono">.mq5</code> v4.32 pré-configuré au client : dès qu’il l’attache sur le bon login MT5, l’EA transmet son IP publique et ses informations vers le backend Render, et le compte passe automatiquement actif (expiration après 45 s d’inactivité). En cas de HTTP 401, tout ancien jeton en cache MT5 est purgé et le journal affiche le préfixe masqué ainsi que l’erreur serveur exacte.
+                En mode hébergé, la simulation locale de heartbeat est désactivée pour éviter tout faux statut « MT5 Ouvert ». Envoyez directement le fichier <code className="font-mono">.mq5</code> v4.33 pré-configuré au client : dès qu’il l’attache sur le bon login MT5, l’EA transmet son IP publique et ses informations vers le backend Render, et le compte passe automatiquement actif (expiration après 45 s d’inactivité). En cas de HTTP 401, tout ancien jeton en cache MT5 est purgé et le journal affiche le préfixe masqué ainsi que l’erreur serveur exacte ; en cas de 502/503 ou erreur réseau 1003, le jeton valide est conservé et l’EA réessaie automatiquement.
               </p>
             </div>
           )}
