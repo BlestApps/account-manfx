@@ -7171,11 +7171,23 @@ app.get('/api/bridge/ea-code/:accountId', requireAuth, requireActiveSubscription
     return;
   }
 
-  const requestedUrl = typeof req.query.serverUrl === 'string' ? req.query.serverUrl.trim() : '';
+  const defaultBackendUrl = (
+    process.env.APP_URL?.trim() ||
+    process.env.RENDER_EXTERNAL_URL?.trim() ||
+    `${req.protocol}://${req.get('host')}`
+  ).replace(/\/+$/, '');
+  const requestedUrl = typeof req.query.serverUrl === 'string' ? req.query.serverUrl.trim().replace(/\/+$/, '') : '';
+  const isValidHttpUrl = /^https?:\/\/[^\s"'\\<>]+$/i.test(requestedUrl);
+  let isFrontendVercelUrl = false;
+  if (isValidHttpUrl) {
+    try {
+      isFrontendVercelUrl = new URL(requestedUrl).hostname.toLowerCase().endsWith('.vercel.app');
+    } catch {
+      isFrontendVercelUrl = false;
+    }
+  }
   const safeServerUrl =
-    requestedUrl.startsWith('https://') || requestedUrl.startsWith('http://')
-      ? requestedUrl
-      : process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    isValidHttpUrl && !isFrontendVercelUrl ? requestedUrl : defaultBackendUrl;
 
   const candidateToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
   const expectedHash = String(acc.bridge_token_hash || '');

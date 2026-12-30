@@ -1,6 +1,6 @@
 {
-  "summary":  "Plan pour rendre l'installation et le build 100% compatibles Windows/local et déploiement Vercel/Render tout en conservant les deux installations séparées frontend/ et backend/.",
-  "updatedAt":  "2026-12-29T16:17:53.974481596Z",
+  "summary":  "Plan v4.32 révisé incluant la correction d'URL Render (jamais Vercel), l'auto-purge du cache .vercel.app dans l'EA, le nettoyage Cloudflare, et une checklist de connexion MT5 distante explicite (WebRequest + Render HTTPS + vérification login).",
+  "updatedAt":  "2026-12-30T12:51:45.304927421Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

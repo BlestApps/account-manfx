@@ -18,7 +18,7 @@ import {
   Unlock,
   XCircle,
 } from 'lucide-react';
-import { api, copyToClipboard, formatMoney, formatTime } from '../lib/api';
+import { api, copyToClipboard, formatMoney, formatTime, getApiBaseUrl } from '../lib/api';
 import { AccountJournalModal } from './AccountJournalModal';
 import type { LotMode, RiskBasis } from '../shared/lotCalculator';
 import {
@@ -602,9 +602,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const handleDownloadReadyEa = async (acc: Mt5Account) => {
     try {
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const apiBase = getApiBaseUrl();
+      const origin =
+        typeof window !== 'undefined' && !window.location.hostname.endsWith('.vercel.app')
+          ? window.location.origin
+          : '';
+      const targetServerUrl = apiBase || origin;
       const params = new URLSearchParams();
-      if (origin) params.set('serverUrl', origin);
+      if (targetServerUrl) params.set('serverUrl', targetServerUrl);
       const res = await api.request<{
         code: string;
         filename?: string;
@@ -1340,8 +1345,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                                       className="text-blue-600 dark:text-blue-400"
                                       title={
                                         acc.public_ip_updated_at
-                                          ? `IP publique MT5 (Cloudflare cf-connecting-ip) · MAJ ${formatTime(acc.public_ip_updated_at)}`
-                                          : 'IP publique MT5 (Cloudflare cf-connecting-ip)'
+                                          ? `IP publique MT5 · MAJ ${formatTime(acc.public_ip_updated_at)}`
+                                          : 'IP publique MT5'
                                       }
                                     >
                                       IP {acc.public_ip}

@@ -29,7 +29,7 @@ export function generateMql5EaCode(params: {
 //|              Account Manager MAM — Connecteur Temps Réel MT5     |
 //+------------------------------------------------------------------+
 #property copyright "Account Manager MAM"
-#property version   "4.31"
+#property version   "4.32"
 #property strict
 
 #include <Trade\\Trade.mqh>
@@ -306,14 +306,25 @@ void LoadAndResolveParameters()
    int reason = UninitializeReason();
    bool userEditedInputs = (reason == REASON_PARAMETERS);
    bool compiledUrlUpdated = (StringLen(defUrl) > 0 && defUrl != sDefUrl);
+   string lowerCachedUrl = sEffUrl;
+   StringToLower(lowerCachedUrl);
+   bool cachedIsFrontend = (StringFind(lowerCachedUrl, ".vercel.app") >= 0);
 
-   // 1. Server URL (priorité aux nouveaux Inputs, sinon restauration sauvegarde)
+   // 1. Server URL (priorité : édition manuelle Inputs -> nouvelle URL backend compilée -> purge auto *.vercel.app -> cache valide)
    if(userEditedInputs && rawUrl != sInpUrl && StringLen(rawUrl) > 0)
       g_effServerUrl = rawUrl;
+   else if(compiledUrlUpdated && StringLen(defUrl) > 0)
+   {
+      g_effServerUrl = defUrl;
+      Print("[Account Manager] Nouvelle URL backend compilée appliquée automatiquement : ", g_effServerUrl);
+   }
+   else if(cachedIsFrontend && StringLen(defUrl) > 0)
+   {
+      g_effServerUrl = defUrl;
+      Print("[Account Manager] URL frontend Vercel détectée dans le cache — corrigée automatiquement vers le backend : ", g_effServerUrl);
+   }
    else if(rawUrl != defUrl && rawUrl != sInpUrl && StringLen(rawUrl) > 0)
       g_effServerUrl = rawUrl;
-   else if(compiledUrlUpdated && rawUrl == defUrl && sEffUrl == sDefUrl)
-      g_effServerUrl = defUrl;
    else if(StringLen(sEffUrl) > 0)
       g_effServerUrl = NormalizeUrlText(sEffUrl);
 
@@ -915,7 +926,7 @@ int SendHttpRequest(const string method, const string path, const string jsonBod
    if(IsHtmlOrNonJsonResponse(responseOut))
    {
       Print("[Account Manager] Réponse HTML/non-JSON (HTTP ", status, ") sur ", path,
-            " depuis ", targetUrl, " — vérifiez InpServerUrl ou le déploiement Cloudflare.");
+            " depuis ", targetUrl, " — vérifiez InpServerUrl (utilisez l'URL backend Render, jamais l'URL frontend Vercel).");
       responseOut = "";
       return -2;
    }
@@ -1683,7 +1694,7 @@ int OnInit()
    LoadPartialItems();
    RenderHudPanel();
    EventSetMillisecondTimer(g_effHeartbeatMs);
-   Print("[Account Manager] Bridge ${isMaster ? 'MAÎTRE' : 'CLIENT'} v4.31 démarré pour le compte ",
+   Print("[Account Manager] Bridge ${isMaster ? 'MAÎTRE' : 'CLIENT'} v4.32 démarré pour le compte ",
          AccountInfoInteger(ACCOUNT_LOGIN), " (attendu #", AM_DEF_EXPECTED_LOGIN,
          ", source=", g_effTokenSource, ", token=", MaskTokenForLog(g_effBridgeToken),
          ") -> ", g_effServerUrl);
@@ -2239,11 +2250,11 @@ void OnTradeTransaction(const MqlTradeTransaction& trans,
 export function getBridgeChecklist(accountLabel: string, serverUrl?: string): string[] {
   const urlLabel = serverUrl
     ? serverUrl.replace(/\/+$/, '')
-    : 'votre URL HTTPS Cloudflare';
+    : 'https://votre-backend.onrender.com';
   return [
-    `Ce fichier .mq5 est déjà pré-configuré pour « ${accountLabel} » (URL serveur, jeton Bridge valide et numéro de login MT5 verrouillé).`,
+    `Ce fichier .mq5 (v4.32) est déjà pré-configuré pour « ${accountLabel} » (URL backend Render, jeton Bridge valide et numéro de login MT5 verrouillé).`,
     `Dans MetaTrader 5 → Outils → Options → Expert Advisors, cochez « Autoriser le trading algorithmique » et « Autoriser WebRequest pour les URL listées ».`,
-    `Ajoutez uniquement cette URL dans WebRequest : ${urlLabel}.`,
+    `Ajoutez exactement cette URL backend dans WebRequest (jamais l’URL Vercel) : ${urlLabel}.`,
     `Compilez dans MetaEditor (F7) et attachez l’EA sur un graphique du bon compte MT5 : son IP publique et ses infos (solde, équité, serveur broker) s’affichent automatiquement et le compte passe en « MT5 Ouvert ».`,
   ];
 }

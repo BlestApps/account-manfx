@@ -128,11 +128,12 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
       ? `http://${currentHostname}:${currentPort}`
       : `http://127.0.0.1:${isLocalBrowser ? currentPort : '3000'}`;
   const configuredBackendUrl = getApiBaseUrl();
+  const isVercelHost = currentHostname.toLowerCase().endsWith('.vercel.app');
   const hostingDefault = configuredBackendUrl
     ? configuredBackendUrl
-    : !isLocalBrowser && !isAiStudioDev && currentOrigin
+    : !isLocalBrowser && !isAiStudioDev && !isVercelHost && currentOrigin
       ? currentOrigin
-      : 'https://votre-backend.onrender.com';
+      : '';
 
   const [mode, setMode] = useState<BridgeMode>(() => (isLocalBrowser ? 'local' : 'hosting'));
 
@@ -145,6 +146,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
   const [checklist, setChecklist] = useState<string[]>([]);
   const [tokenInjected, setTokenInjected] = useState(false);
   const [needsTokenRotation, setNeedsTokenRotation] = useState(false);
+  const [effectiveServerUrl, setEffectiveServerUrl] = useState<string>('');
   const [tokenCheck, setTokenCheck] = useState<{
     tokenPrefix: string;
     hashPresent: boolean;
@@ -203,7 +205,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
       });
       setEaCode('');
       onTokenRevealed(activeId, res.bridgeToken);
-      onNotify('Nouveau jeton généré et injecté automatiquement dans le code MQL5 v4.31.', 'success');
+      onNotify('Nouveau jeton généré et injecté automatiquement dans le code MQL5 v4.32.', 'success');
       onRefresh();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Erreur régénération jeton.', 'error');
@@ -226,6 +228,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
     api
       .request<{
         code: string;
+        serverUrl?: string;
         checklist: string[];
         tokenInjected?: boolean;
         needsTokenRotation?: boolean;
@@ -233,6 +236,9 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
       .then((res) => {
         if (cancelled) return;
         setEaCode(res.code || '');
+        if (res.serverUrl) {
+          setEffectiveServerUrl(res.serverUrl);
+        }
         setChecklist(Array.isArray(res.checklist) ? res.checklist : []);
         setTokenInjected(Boolean(res.tokenInjected));
         setNeedsTokenRotation(Boolean(res.needsTokenRotation));
@@ -433,8 +439,8 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
                       className="inline-flex items-center gap-1.5 font-mono text-blue-600 dark:text-blue-400 tabular-nums"
                       title={
                         activeAccount.public_ip_updated_at
-                          ? `IP publique MT5 détectée via Cloudflare (cf-connecting-ip) · MAJ ${formatTime(activeAccount.public_ip_updated_at)}`
-                          : 'IP publique MT5 détectée via Cloudflare (cf-connecting-ip)'
+                          ? `IP publique MT5 · MAJ ${formatTime(activeAccount.public_ip_updated_at)}`
+                          : 'IP publique MT5'
                       }
                     >
                       <Globe className="w-3 h-3" />
@@ -672,8 +678,8 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
             )}
 
             <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-              <span>URL injectée dans InpServerUrl :</span>
-              <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{serverUrl}</span>
+              <span>URL backend injectée dans InpServerUrl :</span>
+              <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{effectiveServerUrl || serverUrl || 'Détection automatique Render...'}</span>
             </div>
           </div>
 
@@ -711,7 +717,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-              AccountManager_MT5_Bridge.mq5 (v4.31 · clé en main · login verrouillé)
+              AccountManager_MT5_Bridge.mq5 (v4.32 · clé en main · login verrouillé)
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -736,7 +742,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
           </div>
 
           <pre className="p-4 rounded-lg bg-[#0B0F17] text-slate-200 border border-slate-800 text-[11px] font-mono overflow-x-auto max-h-[380px] leading-relaxed">
-            {loadingCode || rotatingToken ? 'Génération du code MQL5 v4.31...' : eaCode || 'Sélectionnez un compte MT5.'}
+            {loadingCode || rotatingToken ? 'Génération du code MQL5 v4.32...' : eaCode || 'Sélectionnez un compte MT5.'}
           </pre>
         </div>
 
@@ -888,7 +894,7 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
                 </h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                En mode hébergé, la simulation locale de heartbeat est désactivée pour éviter tout faux statut « MT5 Ouvert ». Envoyez directement le fichier <code className="font-mono">.mq5</code> v4.31 pré-configuré au client : dès qu’il l’attache sur le bon login MT5, l’EA transmet son IP publique et ses informations, et le compte passe automatiquement actif (expiration après 45 s d’inactivité). En cas de HTTP 401, tout ancien jeton en cache MT5 est purgé et le journal affiche le préfixe masqué ainsi que l’erreur serveur exacte.
+                En mode hébergé, la simulation locale de heartbeat est désactivée pour éviter tout faux statut « MT5 Ouvert ». Envoyez directement le fichier <code className="font-mono">.mq5</code> v4.32 pré-configuré au client : dès qu’il l’attache sur le bon login MT5, l’EA transmet son IP publique et ses informations vers le backend Render, et le compte passe automatiquement actif (expiration après 45 s d’inactivité). En cas de HTTP 401, tout ancien jeton en cache MT5 est purgé et le journal affiche le préfixe masqué ainsi que l’erreur serveur exacte.
               </p>
             </div>
           )}
@@ -923,8 +929,8 @@ export const BridgeSimulatorView: React.FC<BridgeSimulatorViewProps> = ({
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-slate-500">
                     {isLocalBrowser
-                      ? 'Aucune requête Bridge reçue pour le moment. Autorisez votre URL locale (http://127.0.0.1:3000) ou HTTPS Cloudflare dans MT5.'
-                      : 'Aucune requête Bridge reçue pour le moment. Ajoutez votre URL HTTPS Cloudflare dans MT5 (Outils → Options → Expert Advisors → WebRequest).'}
+                      ? 'Aucune requête Bridge reçue pour le moment. Autorisez votre URL locale (http://127.0.0.1:3000) ou HTTPS Render dans MT5.'
+                      : 'Aucune requête Bridge reçue pour le moment. Ajoutez votre URL backend HTTPS Render dans MT5 (Outils → Options → Expert Advisors → WebRequest).'}
                   </td>
                 </tr>
               ) : (
